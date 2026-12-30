@@ -1,7 +1,7 @@
 # Examples
 
-Runnable bootstrap scripts and committed sample block tables. Every
-script needs SDPB; see [Requirements](../README.md#requirements).  Docker with
+The bootstrap examples below need SDPB. The [chiral derivative benchmark](#chiral-derivative-benchmark)
+uses only the block engine. For the bootstrap examples see [Requirements](../README.md#requirements).  Docker with
 `bootstrapcollaboration/sdpb:master` works out of the box, and
 `VB_SDPB_MODE` selects Apptainer or a native build
 ([cluster guide](../docs/CLUSTER.md#pointing-at-your-sdpb)).  Start with the
@@ -54,3 +54,52 @@ the top of each script as one dictionary keyed by SDPB flag.
 [block_samples/](block_samples/) holds small committed tables for representative
 sphere and torus bases, as references for the JSON and Mathematica formats. The
 [CLI reference](../docs/CLI.md#json-table-schema) documents the JSON keys.
+
+## Chiral derivative benchmark
+
+Run `PYTHONPATH=src python examples/benchmark_chiral_x.py` from the checkout.
+It uses the mixed T1 boundary block with external weights in the order
+`1, 2, 2, 1`, including the kinematic prefactor and the weight `16^(-h)`.
+It samples 241 exchanged weights from 5 to 65 in steps of 1/4.
+Each coordinate selects poles separately with `contribution_optimal`.
+All derivatives of a given table share the same interpolation nodes.
+
+For a common comparison, the script converts each result to Taylor
+coefficients in X by reverting the elliptic-integral series for X(z).
+For each derivative it divides the largest absolute error on the grid
+by that derivative's largest absolute reference value. The table below
+gives minus the base-10 logarithm of the worst such ratio. The reference
+is direct X evaluation at the same nome cutoff 80 with 50 extra digits.
+These are sampled errors in a single block, before applying a functional.
+
+| Maximum derivative | Coordinate | Direct time (s) | 24 poles (digits) | 48 poles | 72 poles |
+|---:|:---:|---:|---:|---:|---:|
+| 31 | z | 0.757 | 25.0 | 40.2 | 51.8 |
+| 31 | y | 0.787 | 25.7 | 40.2 | 52.0 |
+| 31 | q | 0.779 | 22.5 | 37.2 | 48.9 |
+| 31 | X | 0.775 | 25.7 | 40.2 | 52.0 |
+| 55 | z | 0.920 | 24.8 | 37.1 | 47.8 |
+| 55 | y | 0.952 | 24.8 | 37.4 | 50.8 |
+| 55 | q | 0.889 | 20.0 | 31.8 | 46.4 |
+| 55 | X | 0.955 | 24.8 | 37.4 | 50.8 |
+
+Direct times are medians of three passes over the grid after setup on
+an Intel Core Ultra 7 265HX, with Python 3.14, mpmath 1.3.0, python-flint
+0.9.0 and 170 decimal digits. Conversion time is excluded. The script
+also prints the budgets in ascending order, each with the time
+to build that interpolant, its accuracy and the actual retained count.
+The later builds can reuse cached pole data.
+
+At fixed cutoff the direct results agreed to about 170 digits. Increasing
+the nome cutoff from 80 to 104 changed the direct X result at the level of
+60.5 digits for order 31 and 44.8 digits for order 55 in the same metric.
+At order 55 the 72-pole interpolation error is already below this change.
+
+The script also compares the two interpolation modes for X at order 31
+with the same 48 poles. Shared nodes give 40.2 digits on the weighted grid
+and the default degree-matched nodes give 30.1. This metric can hide a sign
+error where the weighted block is small. At h = 38, beyond the last shared
+node (h ≈ 32.86), the direct weighted block value is +6.501103e-51.
+The shared fit gives -2.853104e-50 and the degree-matched fit gives
++6.502095e-51. For the zeroth derivative, sharing nodes raises the numerator
+degree from 48 to 79 while the denominator degree stays at 48.
