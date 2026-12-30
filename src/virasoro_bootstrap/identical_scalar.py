@@ -2030,6 +2030,8 @@ def _check_block_doc(doc, path, spec, *, c, h_ext, coordinate, manifest_block=Fa
             problems.append(
                 f"{key} {doc.get(key, 0)} != -2 h_ext = {-2 * h_label} at the file's {label_dps} digits (the table "
                 f"was built for another crossing shift; the CLI writes this one with --u-shift {-2 * h_label})")
+    if not same_label(doc.get("one_minus_z_shift", 0), 0):
+        problems.append(f"one_minus_z_shift {doc['one_minus_z_shift']} (the crossing equation needs blocks without it)")
     # the crossing equation is expanded about z = zbar = 1/2: a table about another point is a different block set
     for key in ("z_center", "zbar_center"):
         if doc.get(key) is not None and not same_label(doc[key], mp.mpf(1) / 2):

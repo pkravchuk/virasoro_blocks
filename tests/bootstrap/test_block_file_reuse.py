@@ -171,6 +171,7 @@ def test_files_that_do_not_describe_the_problem_are_refused(blocks_dir):
     ("delta_external", [".125"] * 3),
     ("h_external", ["0.0625" + "0" * 19 + "1"] * 4),
     ("z_shift", "-0.125" + "0" * 19 + "1"),
+    ("one_minus_z_shift", "0.5"),
 ])
 def test_file_reuse_rejects_conflicting_conventions(blocks_dir, tmp_path, key, value):
     import json

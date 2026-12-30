@@ -178,6 +178,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--zbar-shift", type=_number, default=None, metavar="S", help="zbar-exponent shift, as in `table`")
     p.add_argument("--u-shift", type=_number, default=None, metavar="S",
                    help="set both shifts (either one given explicitly wins)")
+    p.add_argument("--one-minus-z-shift", type=_number, default=None, metavar="S",
+                   help="shift of the exponent of 1 - z, as in `table` (Virasoro chiral_F only)")
     p.add_argument(
         "--center", action="append", type=_center, default=[], metavar="z=VALUE",
         help="expansion center, z=.. and optionally zbar=.. (default the symmetric point 1/2)",
@@ -364,6 +366,7 @@ def _resolve_request(args):
             z_shift = u_shift
         if zbar_shift is None:
             zbar_shift = u_shift
+    one_minus_z_shift = None if args.one_minus_z_shift is None else _mp_number(args.one_minus_z_shift)
     if basis.endswith("scalar_G"):
         effective_z_shift = mp.mpf(0) if z_shift is None else z_shift
         if zbar_shift is not None and zbar_shift != effective_z_shift:
@@ -401,6 +404,7 @@ def _resolve_request(args):
             None if args.chiral_norm is None else _mp_number(args.chiral_norm)
         ),
         z_shift=z_shift, zbar_shift=None if chiral else zbar_shift,
+        one_minus_z_shift=one_minus_z_shift,
         center=center, center_bar=None if chiral else center_bar,
         **({"sector": args.super_sector, "branch": args.ramond_branch} if args.family in ("ns", "ramond") else {}),
         policy=NumericalPolicy(
@@ -416,7 +420,7 @@ def _resolve_request(args):
         "hbar_ext": hbar_ext, "parity_ext": parity_ext,
         "parity_exchanged": parity_exchanged, "central_charge": central_charge,
         "q_order": q_order, "center": center, "center_bar": center_bar,
-        "z_shift": z_shift, "zbar_shift": zbar_shift,
+        "z_shift": z_shift, "zbar_shift": zbar_shift, "one_minus_z_shift": one_minus_z_shift,
         "request": request,
     }
 
@@ -458,7 +462,7 @@ def _point_q_gate(parser, args, raw_argv, resolved):
             report = gate_q_convergence(
                 c=resolved["central_charge"], h_externals=list(ext), q_order=args.order, n_terms=int(args.lam) + 2,
                 coordinate=args.coordinates[0], chiral_norm=chiral_norm, z_shift=resolved["z_shift"],
-                h_probes=probes, center=centers, mode=args.q_gate, label="point table",
+                one_minus_z_shift=resolved["one_minus_z_shift"], h_probes=probes, center=centers, mode=args.q_gate, label="point table",
             )
             digits = None if report is None else report.get("digits")
             if digits is not None and (worst is None or digits < worst):
@@ -533,6 +537,7 @@ def _torus_main(parser, args, raw_argv) -> int:
         "--parity-project": args.parity_project is not None, "--parity-exchanged": args.parity_exchanged is not None,
         "--chiral-norm": args.chiral_norm is not None, "--z-shift": args.z_shift is not None,
         "--zbar-shift": args.zbar_shift is not None, "--u-shift": args.u_shift is not None,
+        "--one-minus-z-shift": args.one_minus_z_shift is not None,
         "--center": bool(args.center), "--regularize": _given(raw_argv, "--regularize"),
         "--kac-limit": _given(raw_argv, "--kac-limit"), "--super-sector": _given(raw_argv, "--super-sector"),
         "--ramond-branch": _given(raw_argv, "--ramond-branch"),
@@ -742,6 +747,7 @@ def main(argv=None) -> int:
             args=cli_args, variable="point", point_value=point_value,
             z_center=center, zbar_center=None if chiral else center_bar,
             z_shift=z_shift, zbar_shift=None if chiral else zbar_shift,
+            one_minus_z_shift=resolved["one_minus_z_shift"],
             # (the NS/Ramond point tables carry their family and regularization metadata, read by the writer)
             regularization_policy=(None if args.family in ("ns", "ramond")
                                    else _point_regularization_policy(c, args.regularize)),
@@ -765,6 +771,7 @@ def main(argv=None) -> int:
                 ), chiral_norm=chiral_norm,
                 z_center=center, zbar_center=None if chiral else center_bar,
                 z_shift=z_shift, zbar_shift=None if chiral else zbar_shift,
+                one_minus_z_shift=resolved["one_minus_z_shift"],
                 c=c, h_ext=h_ext, hbar_ext=None if chiral else hbar_ext,
                 q_order=q_order, npoles=npoles, variable="point",
                 point_value=point_value, precision_input=args.precision,

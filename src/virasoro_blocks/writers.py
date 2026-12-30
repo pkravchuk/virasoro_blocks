@@ -516,6 +516,7 @@ def mathematica_filename(
     parity_exchanged=None,
     z_shift=None,
     zbar_shift=None,
+    one_minus_z_shift=None,
     z_center=None,
     zbar_center=None,
     gap=None,
@@ -529,7 +530,7 @@ def mathematica_filename(
             [-spin1-{s1}-spin2-{s2}-spin3-{s3}-spin4-{s4}]
             -L{ell}-lambda{Lam}[-npoles{K}][-poles{Selection}][-sharedNodes]
             [-basisX][-parityExt{p1}{p2}{p3}{p4}][-parityExch{p}]-chiralNorm{M}
-            [-zShift{S}][-zbShift{S}][-zCenter{z0}][-zbCenter{zb0}][-gap{G}][-order{O}].m
+            [-zShift{S}][-zbShift{S}][-omzShift{S}][-zCenter{z0}][-zbCenter{zb0}][-gap{G}][-order{O}].m
 
     Every input that changes the table appears, so two tables that differ only in
     one of them never share a name.  The bracketed tags appear only away from their
@@ -556,6 +557,7 @@ def mathematica_filename(
     is_chiral = basis_resolved in {
         "chiral_F", "global_chiral_F", "ns_chiral_F", "ramond_chiral_F",
     }
+    _check_one_minus_z_shift(one_minus_z_shift, basis_resolved)
     is_global = basis_resolved.startswith("global_")
     if not is_chiral:
         spin = _spin_json_value(spin)
@@ -601,6 +603,7 @@ def mathematica_filename(
     parity_label = _mathematica_parity_label(parity_external, parity_exchanged)
     kinematics_label = _mathematica_kinematics_label(
         z_shift=z_shift, zbar_shift=zbar_shift if two_sided and not is_chiral else None,
+        one_minus_z_shift=one_minus_z_shift,
         z_center=z_center, zbar_center=None if is_chiral else zbar_center, gap=gap,
     )
     return (
@@ -622,6 +625,12 @@ def mathematica_filename(
 def _label_value(x) -> str:
     """``_label_float`` of a CLI literal, an exact label, or an mpmath number."""
     return _label_float(mp.convert(parse_number(x)))
+
+
+def _check_one_minus_z_shift(shift, basis) -> None:
+    """Only the Virasoro chiral block has it: a file of another basis must not claim it."""
+    if shift is not None and literal_components(shift) != (0, 0) and basis != "chiral_F":
+        raise ValueError(f"one_minus_z_shift is for the chiral_F basis, not {basis!r}")
 
 
 def _mathematica_settings_label(*, pole_selection, shared_sample_points) -> str:
@@ -652,7 +661,7 @@ def _mathematica_parity_label(parity_external, parity_exchanged) -> str:
     return label
 
 
-def _mathematica_kinematics_label(*, z_shift, zbar_shift, z_center, zbar_center, gap) -> str:
+def _mathematica_kinematics_label(*, z_shift, zbar_shift, one_minus_z_shift, z_center, zbar_center, gap) -> str:
     """Nonzero shifts, an off-symmetric expansion center, and a nonzero gap (each only away from its default)."""
     def nonzero(x):
         return x is not None and literal_components(x) != (0, 0)
@@ -662,6 +671,8 @@ def _mathematica_kinematics_label(*, z_shift, zbar_shift, z_center, zbar_center,
         label += f"-zShift{_label_value(z_shift)}"
     if nonzero(zbar_shift):
         label += f"-zbShift{_label_value(zbar_shift)}"
+    if nonzero(one_minus_z_shift):
+        label += f"-omzShift{_label_value(one_minus_z_shift)}"
     half = Fraction(1, 2)
     if z_center is not None and literal_components(z_center) != (half, 0):
         label += f"-zCenter{_label_value(z_center)}"
@@ -702,6 +713,7 @@ def write_mathematica(
     zbar_center=None,
     z_shift=None,
     zbar_shift=None,
+    one_minus_z_shift=None,
     c=None,
     h_ext=None,
     hbar_ext=None,
@@ -819,6 +831,10 @@ def write_mathematica(
     if not is_chiral:
         _zbar_shift = _z_shift if zbar_shift is None else parse_number(zbar_shift)
         entries.append(f"  zbarShift -> {_decimal_label_str(_zbar_shift, meta_sig_figs, mma=True)}")
+    _check_one_minus_z_shift(one_minus_z_shift, basis)
+    if one_minus_z_shift is not None and literal_components(one_minus_z_shift) != (0, 0):
+        entries.append(
+            f"  oneMinusZShift -> {_decimal_label_str(parse_number(one_minus_z_shift), meta_sig_figs, mma=True)}")
     smoothing = parity_smoothing_label(
         basis, ell=ell, parity_projection=parity_projection,
         parity_phase=total_parity_phase(parity_external, parity_exchanged),
@@ -990,6 +1006,7 @@ def write_json(
     zbar_center=None,
     z_shift=None,
     zbar_shift=None,
+    one_minus_z_shift=None,
     block_family: str | None = None,
     sector: str | None = None,
     ramond_branch: str | None = None,
@@ -1263,6 +1280,11 @@ def write_json(
     if not is_chiral:
         _zbar_shift = _z_shift if zbar_shift is None else parse_number(zbar_shift)
         doc["zbar_shift"] = _decimal_label_str(_zbar_shift, meta_sig_figs)
+    # The shift of the exponent of 1 - z (chiral_F only), likewise part of the coefficients. Written only if it is
+    # nonzero, so that a file without it has the ordinary exponent.
+    _check_one_minus_z_shift(one_minus_z_shift, basis)
+    if one_minus_z_shift is not None and literal_components(one_minus_z_shift) != (0, 0):
+        doc["one_minus_z_shift"] = _decimal_label_str(parse_number(one_minus_z_shift), meta_sig_figs)
 
     # Large-spin identity metadata sits next to `variable`: for variable == "L"
     # the `twist` and `large_spin_lmin` define what the block is (parallel to

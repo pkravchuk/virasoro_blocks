@@ -175,6 +175,9 @@ def _build_zbar_half_problem(block_path, *, h_gap, lam, dps, identity_regularize
             f"block z_shift label {doc.get('z_shift', 0)!r} != -2 h_ext; regenerate the chiral_F "
             f"block with --z-shift {-2 * externals[0]} (the crossing convention the identity vector uses)"
         )
+    if literal_number(doc.get("one_minus_z_shift", 0) or 0) != 0:
+        raise ValueError(f"block one_minus_z_shift {doc['one_minus_z_shift']!r} != 0; regenerate the chiral_F "
+                         "block without --one-minus-z-shift")
     from virasoro_blocks.recursion import _resolve_chiral_norm
 
     if doc.get("chiral_normalization_N") is not None and \

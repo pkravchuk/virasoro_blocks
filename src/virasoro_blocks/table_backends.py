@@ -242,6 +242,7 @@ def _backend_args(request, options: VirasoroBackendOptions):
         chiral_norm=request.chiral_norm,
         z_shift=request.z_shift,
         zbar_shift=request.zbar_shift,
+        one_minus_z_shift=request.one_minus_z_shift,
         z_center=request.center,
         zbar_center=request.center_bar,
         method=options.method,
@@ -449,7 +450,7 @@ def _process_spin_once(
             center_2d_kw["center_bar"] = args.zbar_center
         if chiral:
             return _CHIRAL_POLY_TABLE_BUILDERS[coord](
-                h_ext, lam, **common, **center_kw, **skel_kw,
+                h_ext, lam, one_minus_z_shift=args.one_minus_z_shift, **common, **center_kw, **skel_kw,
             )
         radial = coord in _RADIAL_COORDINATES
         dims = (lam,) if radial else (lam, lam)
@@ -524,6 +525,7 @@ def _process_spin_once(
                 chiral_norm=args.chiral_norm,
                 z_shift=args.z_shift,
                 zbar_shift=args.zbar_shift,
+                one_minus_z_shift=args.one_minus_z_shift,
                 center=args.z_center,
                 center_bar=args.zbar_center,
                 parity=args.parity_project,
@@ -612,6 +614,7 @@ def build_cli_chiral_cache(args, h_ext, hbar_ext, b, *, regularize: bool, basis)
         chiral_norm=args.chiral_norm,
         z_shift=args.z_shift,
         zbar_shift=args.zbar_shift,
+        one_minus_z_shift=args.one_minus_z_shift,
         skeleton=_numeric_skeleton_eligible(args, basis, regularize=regularize),
         truncated=True,
     )
@@ -635,6 +638,8 @@ def build_virasoro_table(
     )
     projected = request.parity is not None
     chiral = request.basis == "chiral_F"
+    if request.one_minus_z_shift is not None and not chiral:
+        raise ValueError("one_minus_z_shift is for the chiral_F basis")
     regularize = options.regularize_for(request)
     b = None if regularize else b_from_c(c)
     return _process_spin(

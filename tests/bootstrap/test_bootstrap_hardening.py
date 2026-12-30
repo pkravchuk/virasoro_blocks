@@ -387,6 +387,16 @@ def test_chiral_crossing_refuses_a_block_expanded_away_from_half(chiral_gap_bloc
         _quiet(build_zbar_half_problem, chiral_gap_block, h_gap=".35", dps=40)
 
 
+def test_chiral_crossing_refuses_a_block_with_another_power_of_one_minus_z(chiral_gap_block):
+    from virasoro_bootstrap.chiral_from_blocks import build_zbar_half_problem
+
+    document = json.loads(chiral_gap_block.read_text())
+    document["one_minus_z_shift"] = "0.25"
+    chiral_gap_block.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="one_minus_z_shift"):
+        _quiet(build_zbar_half_problem, chiral_gap_block, h_gap=".35", dps=40)
+
+
 def test_chiral_crossing_checks_center_labels_without_rounding(chiral_gap_block):
     from virasoro_bootstrap.chiral_from_blocks import build_zbar_half_problem
 

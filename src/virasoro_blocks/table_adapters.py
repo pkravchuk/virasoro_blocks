@@ -148,6 +148,7 @@ class TableAdapter:
             chiral_norm=request.chiral_norm,
             z_shift=request.z_shift,
             zbar_shift=None if chiral else request.zbar_shift,
+            one_minus_z_shift=request.one_minus_z_shift,
             center=request.center,
             center_bar=None if chiral else request.center_bar,
             parity=None if chiral else request.parity,

@@ -65,7 +65,7 @@ def _integer_field(name, value) -> int:
 _REQUEST_NUMBER_FIELDS = (
     "central_charge", "exchange_h", "exchange_hbar", "exchange_delta", "exchange_spin",
     "torus_onepoint_ext", "torus_scalar_shift", "gap", "chiral_norm",
-    "z_shift", "zbar_shift", "center", "center_bar",
+    "z_shift", "zbar_shift", "one_minus_z_shift", "center", "center_bar",
 )
 _REQUEST_TUPLE_FIELDS = ("h_ext", "hbar_ext", "delta_ext", "spin_ext")
 
@@ -210,6 +210,8 @@ class BlockRequest:
     chiral_norm: Any | None = None
     z_shift: Any | None = None
     zbar_shift: Any | None = None
+    #: Added to the exponent of 1 - z (Virasoro chiral_F tables only).
+    one_minus_z_shift: Any | None = None
     center: Any | None = None
     center_bar: Any | None = None
     policy: NumericalPolicy = field(default_factory=NumericalPolicy)
@@ -335,6 +337,12 @@ def validate_request(request: BlockRequest) -> BlockCapabilities:
         or any(co not in VIRASORO_CHIRAL_COORDINATES for co in coordinates)
     ):
         raise RequestValidationError("the x coordinate requires a Virasoro chiral_F table")
+    if request.one_minus_z_shift is not None and not (
+        request.family == "virasoro" and request.operation in ("table", "point-table")
+        and (request.basis in ("chiral_F", "virasoro_chiral_F")
+             or request.basis == "auto" and all(co in VIRASORO_CHIRAL_COORDINATES for co in coordinates))
+    ):
+        raise RequestValidationError("one_minus_z_shift requires a Virasoro chiral_F table")
     if request.parity_exchanged is not None and request.surface == "sphere":
         from .api import _is_scalar_G
         from .parity import normalize_parity_phase

@@ -811,7 +811,7 @@ def _prefactor_orders(log_q16N, dp0, n_orders, n_terms, cache):
 
 
 def _series_geometry(coord, h_ext, n_terms, *, c0, q_order, chiral_norm, z_shift,
-                     u_center=None):
+                     u_center=None, one_minus_z_shift=None):
     import virasoro_blocks.derivs as _derivs_local
     from virasoro_blocks.recursion import _resolve_chiral_norm
 
@@ -832,7 +832,7 @@ def _series_geometry(coord, h_ext, n_terms, *, c0, q_order, chiral_norm, z_shift
     z_shift_val = mp.mpf(0) if z_shift is None else z_shift
     sigma0 = (c_val - 1) / 24
     exp_z0 = sigma0 + z_shift_val
-    exp_omz0 = sigma0 - h_ext[1] - h_ext[2]
+    exp_omz0 = sigma0 - h_ext[1] - h_ext[2] + (0 if one_minus_z_shift is None else one_minus_z_shift)
     exp_theta0 = (c_val - 1) / 2 - 4 * sum(h_ext)
     q_coeffs, base0_coeffs = _derivs_local._chiral_geometry_series_coeffs(
         h_ext, n_terms, b0, z_shift_val, sigma0, exp_z0, exp_omz0, exp_theta0,
@@ -935,7 +935,7 @@ def _seed_window_half(q_order: int, c0=None) -> int:
 
 
 def _series_chiral_evaluator(h_ext, n_terms, *, c0, q_order, coord,
-                             chiral_norm=None, z_shift=None, u_center=None):
+                             chiral_norm=None, z_shift=None, u_center=None, one_minus_z_shift=None):
     # (the reference t-series assembly reads the H-table against its own t-dependent geometry: the whole window)
     from .recursion import _narrowed_state
 
@@ -946,7 +946,7 @@ def _series_chiral_evaluator(h_ext, n_terms, *, c0, q_order, coord,
     series_cache_key = (
         mp.mp.prec, mp.mp.dps, _ts.window_half(), _scalar_cache_key(c0),
         int(q_order), int(n_terms),
-        coord, _scalar_cache_key(chiral_norm), _scalar_cache_key(z_shift),
+        coord, _scalar_cache_key(chiral_norm), _scalar_cache_key(z_shift), _scalar_cache_key(one_minus_z_shift),
         _scalar_cache_key(u_center), tuple(_scalar_cache_key(x) for x in h_ext),
     )
     pairs = state["pairs"]
@@ -971,7 +971,7 @@ def _series_chiral_evaluator(h_ext, n_terms, *, c0, q_order, coord,
         return v
     q_pows, base_series, log_q16N, base_terms = _series_geometry(
         coord, h_ext, n_terms, c0=c0, q_order=q_order,
-        chiral_norm=chiral_norm, z_shift=z_shift, u_center=u_center,
+        chiral_norm=chiral_norm, z_shift=z_shift, u_center=u_center, one_minus_z_shift=one_minus_z_shift,
     )
     # Hoist the q-power churn out of the per-pole H_u contraction: q_pows[k][i] is
     # read for every pole, so do the mpmath "!= 0" test and the mpc->acb conversion
@@ -1912,6 +1912,8 @@ class _RegularizedNumericSampler(_PrincipalPartScoring):
         chiral_norm = kw.get("chiral_norm")
         z_shift = kw.get("z_shift")
         zbar_shift = kw.get("zbar_shift")
+        # only a chiral table has it (build_numeric_sampler refuses it otherwise)
+        omz_shift = kw.get("one_minus_z_shift")
         eval_name = (
             self._CHIRAL_MERGED_EVALUATOR[coord] if is_chiral
             else self._FOLDED_MERGED_EVALUATOR[coord] if folded
@@ -1965,11 +1967,12 @@ class _RegularizedNumericSampler(_PrincipalPartScoring):
                 if recentered:
                     ev = _derivs_local._chiral_series_evaluator(
                         ext, n_terms, b=None, c=cp, q_order=q_order, chiral_norm=chiral_norm, z_shift=zshift,
-                        z_of_u=z_of_u, u_symmetric=u_ctr, coord_key=coord_key,
+                        one_minus_z_shift=omz_shift, z_of_u=z_of_u, u_symmetric=u_ctr, coord_key=coord_key,
                     )
                 else:
                     ev = getattr(_derivs, eval_name)(
                         ext, n_terms, b=None, c=cp, q_order=q_order, chiral_norm=chiral_norm, z_shift=zshift,
+                        one_minus_z_shift=omz_shift,
                     )
                 if ev is None:
                     raise _MergedScorerUnavailable
@@ -2012,7 +2015,7 @@ class _RegularizedNumericSampler(_PrincipalPartScoring):
             ev_h = _series_chiral_evaluator(
                 h_ext, n_terms, c0=mp.mpf(self.c), q_order=q_order,
                 coord=series_coord, chiral_norm=chiral_norm, z_shift=z_shift,
-                u_center=u_center,
+                u_center=u_center, one_minus_z_shift=omz_shift,
             )
             if is_chiral:
                 # Single holomorphic half (no convolution, no swap term).
@@ -2072,7 +2075,7 @@ class _RegularizedNumericSampler(_PrincipalPartScoring):
         # to the per-handle realness scan (still correct, just acb batches).
         series_real = _series_build_real(
             self.c,
-            (*h_ext, *hbar_ext, sigma, z_shift, zbar_shift, chiral_norm,
+            (*h_ext, *hbar_ext, sigma, z_shift, zbar_shift, omz_shift, chiral_norm,
              u_center, u_center_bar),
         )
         target_digits = mp.mp.dps if digits is None else int(digits)

@@ -54,6 +54,9 @@ For Virasoro `table` and `point-table` requests, set `basis="chiral_F"` and
 The center remains a cross ratio `z`. The direct `evaluate` operation still
 takes the original coordinates.
 
+`one_minus_z_shift` multiplies a Virasoro `chiral_F` table by a power of `1 - z`
+([CLI option](CLI.md#--one-minus-z-shift-s)).
+
 For sphere tables, an explicit `basis="ordered_B"` keeps a single product of
 chiral blocks for scalar or spinning externals. With scalar externals,
 `basis="auto"` selects the parity combination `scalar_G`.

@@ -226,6 +226,7 @@ def q_tail_report(
     coordinate: str = "zzb",
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
     h_probes=None,
     window: int = 4,
     center=None,
@@ -295,7 +296,8 @@ def q_tail_report(
         raise ValueError('center must contain at least one probe point')
     if len(centers) > 1:
         reports = [q_tail_report(c=c, h_externals=h_externals, q_order=q_order, n_terms=n_terms,
-                                 coordinate=coordinate, chiral_norm=chiral_norm, z_shift=z_shift, h_probes=h_probes,
+                                 coordinate=coordinate, chiral_norm=chiral_norm, z_shift=z_shift,
+                                 one_minus_z_shift=one_minus_z_shift, h_probes=h_probes,
                                  window=window, center=point) for point in centers]
         measured = [r for r in reports if r["status"] != "unavailable"] or reports
         return min(measured, key=lambda r: (r["status"] != "unconverged", r["digits"] if r["digits"] is not None
@@ -311,7 +313,7 @@ def q_tail_report(
         _scalar_key(center),
         tuple(_scalar_key(hi) for hi in h_externals),
         n_terms, _scalar_key(probe_c), q_order,
-        _scalar_key(chiral_norm), _scalar_key(z_shift),
+        _scalar_key(chiral_norm), _scalar_key(z_shift), _scalar_key(one_minus_z_shift),
         _COORD_FAMILY.get(coordinate), window,
         tuple(_scalar_key(p) for p in h_probes),
         mp.mp.prec,
@@ -326,10 +328,10 @@ def q_tail_report(
 
         chiral = COORDINATES[_COORD_FAMILY[coordinate]]
 
-        def factory(ext, n, *, c, q_order, chiral_norm, z_shift):
+        def factory(ext, n, *, c, q_order, chiral_norm, z_shift, one_minus_z_shift):
             return _derivs._chiral_series_evaluator(
                 ext, n, c=c, q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
-                z_of_u=chiral.z_of_u, u_symmetric=chiral.u_of_z(mp.mpf(center)), coord_key=chiral.chiral_var,
+                one_minus_z_shift=one_minus_z_shift, z_of_u=chiral.z_of_u, u_symmetric=chiral.u_of_z(mp.mpf(center)), coord_key=chiral.chiral_var,
             )
     from virasoro_blocks.singularity import merged_singular_evaluators
 
@@ -337,7 +339,7 @@ def q_tail_report(
         evaluators = [
             factory(
                 list(h_externals), n_terms, c=probe_c, q_order=q,
-                chiral_norm=chiral_norm, z_shift=z_shift,
+                chiral_norm=chiral_norm, z_shift=z_shift, one_minus_z_shift=one_minus_z_shift,
             )
             for q in (q_order, q_order - window, q_order - 2 * window)
         ]
@@ -680,6 +682,7 @@ def gate_q_convergence(
     coordinate: str = "zzb",
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
     h_probes=None,
     center=None,
     mode: str = "warn",
@@ -704,7 +707,7 @@ def gate_q_convergence(
     report = q_tail_report(
         c=c, h_externals=h_externals, q_order=q_order, n_terms=n_terms,
         coordinate=coordinate, chiral_norm=chiral_norm, z_shift=z_shift,
-        h_probes=h_probes, center=center,
+        one_minus_z_shift=one_minus_z_shift, h_probes=h_probes, center=center,
     )
     act_on_q_report(report, mode=mode, min_digits=min_digits, label=label, stream=stream)
     return report

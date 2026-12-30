@@ -459,6 +459,11 @@ def _build_parser(*, prog: str = "virasoro_blocks") -> argparse.ArgumentParser:
              "Overridden if --z-shift or --zbar-shift are also specified.",
     )
     advanced.add_argument(
+        "--one-minus-z-shift", type=str, default=None, metavar="S",
+        help="Shift in the exponent of 1 - z: multiply the block by (1 - z)^S. Default 0. "
+             "Virasoro chiral_F tables only.",
+    )
+    advanced.add_argument(
         "--z-center", type=str, default=None, metavar="Z0",
         help="Off-symmetric expansion center: a cross ratio z0 != 1/2 about "
              "which the block is Taylor-expanded (default 1/2, the symmetric "
@@ -707,7 +712,7 @@ def _run_q_gate(parser, args, *, c, h_ext, hbar_ext, lam, label):
             report = gate_q_convergence(
                 c=c, h_externals=list(ext), q_order=args.order,
                 n_terms=int(lam) + 2, coordinate=args.coordinates[0],
-                chiral_norm=args.chiral_norm, z_shift=args.z_shift,
+                chiral_norm=args.chiral_norm, z_shift=args.z_shift, one_minus_z_shift=args.one_minus_z_shift,
                 center=_q_gate_centers(args), mode=args.q_gate, label=label,
             )
             # recorded in each table as q_truncation_digits (verified_digits compares at the same --order)
@@ -1232,6 +1237,8 @@ def _refuse_inapplicable_sphere_flags(parser, args, raw_args):
     family_name = "global" if is_global else ("NS" if super_family else "Virasoro")
     if "x" in args.coordinates and (is_global or super_family):
         problems.append("the x coordinate is available only for Virasoro chiral_F tables")
+    if args.one_minus_z_shift is not None and (is_global or super_family or tower):
+        problems.append("--one-minus-z-shift is available only for Virasoro chiral_F tables")
     if super_family:
         unused = [flag for flag in ("--sample-via",) if given(flag)]
         if unused:
@@ -1760,6 +1767,7 @@ def _torus_main(args, parser, raw_args, order_was_provided, argv):
         (args.z_shift is not None, "--z-shift"),
         (args.zbar_shift is not None, "--zbar-shift"),
         (args.u_shift is not None, "--u-shift"),
+        (args.one_minus_z_shift is not None, "--one-minus-z-shift"),
         (args.z_center is not None, "--z-center"),
         (args.zbar_center is not None, "--zbar-center"),
         (args.large_spin_lmin is not None, "--large-spin-lmin"),
@@ -2112,6 +2120,8 @@ def _main(argv=None, *, invocation_args=None):
         args.z_shift = _input_mpf(args.z_shift)
     if args.zbar_shift is not None:
         args.zbar_shift = _input_mpf(args.zbar_shift)
+    if args.one_minus_z_shift is not None:
+        args.one_minus_z_shift = _input_mpf(args.one_minus_z_shift)
     # --u-shift sets both z_shift and zbar_shift unless individually overridden.
     if args.u_shift is not None:
         u_val = _input_mpf(args.u_shift)
@@ -2548,6 +2558,7 @@ def _main(argv=None, *, invocation_args=None):
             chiral_norm=args.chiral_norm,
             z_shift=args.z_shift,
             zbar_shift=args.zbar_shift,
+            one_minus_z_shift=args.one_minus_z_shift,
             center=args.z_center,
             center_bar=args.zbar_center,
             gap=args.gap,
@@ -2669,6 +2680,7 @@ def _main(argv=None, *, invocation_args=None):
                 zbar_center=None if chiral else args.zbar_center,
                 z_shift=args.z_shift,
                 zbar_shift=None if chiral else args.zbar_shift,
+                one_minus_z_shift=args.one_minus_z_shift,
                 # (at a recognized singular c the table is the block AT c, from the merged poles of the Laurent
                 # recursion)
                 regularization_policy=("merged" if regularize_effective else "direct"),
@@ -2696,6 +2708,7 @@ def _main(argv=None, *, invocation_args=None):
                     parity_exchanged=None if chiral else (parity_exchanged if projected else None),
                     z_shift=args.z_shift,
                     zbar_shift=None if chiral else args.zbar_shift,
+                    one_minus_z_shift=args.one_minus_z_shift,
                     z_center=args.z_center,
                     zbar_center=None if chiral else args.zbar_center,
                     gap=args.gap,
@@ -2716,6 +2729,7 @@ def _main(argv=None, *, invocation_args=None):
                     zbar_center=None if chiral else args.zbar_center,
                     z_shift=args.z_shift,
                     zbar_shift=None if chiral else args.zbar_shift,
+                    one_minus_z_shift=args.one_minus_z_shift,
                     c=c,
                     h_ext=h_ext,
                     hbar_ext=None if chiral else hbar_ext,

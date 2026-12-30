@@ -50,6 +50,7 @@ is rejected rather than rounded to a half-integer.
 | `--z-shift S` | holomorphic z-exponent shift | `0` |
 | `--zbar-shift S` | antiholomorphic z̄-exponent shift (two-sided bases only) | `0` |
 | `--u-shift S` | set both `--z-shift` and `--zbar-shift` (on a chiral basis, `--z-shift` alone) | none |
+| `--one-minus-z-shift S` | shift of the exponent of `1 - z` (Virasoro `chiral_F` only) | `0` |
 | `--z-center Z0` | off-symmetric expansion center (a z cross ratio; for 2d this is the diagonal `z = z̄ = Z0`) | `1/2` |
 | `--zbar-center ZB0` | independent z̄-center for an off-diagonal 2d block (`z = --z-center ≠ z̄ = --zbar-center`); requires `--z-center`; not valid for chiral bases | diagonal (`= --z-center`) |
 | `--sample-via {numeric,symbolic}` | on the Virasoro integer-`--npoles` interpolation path, how sample-point block values are computed: `numeric` (well-conditioned recursion/Taylor builders) vs `symbolic` (evaluate the exact table directly). Refused off that path (`--npoles all`, the global and NS/Ramond families, the large-spin tower) | chosen automatically (`numeric` where supported, else `symbolic`; `auto` is not an accepted value) |
@@ -905,6 +906,26 @@ command line. A chiral basis has no z̄ half, so there `--u-shift` sets
 `--z-shift` alone (and an explicit `--zbar-shift` or `--zbar-center` is refused). The name "`u`" refers to the cross-ratio product `u = z z̄`; the
 common crossing-equation convention uses `u_shift = −Δ_ext`.
 
+### `--one-minus-z-shift S`
+
+Multiplies the chiral block by `(1−z)^S`, that is, shifts the exponent
+`σ − h₂ − h₃` of `1−z`. Default `0`. Available for Virasoro `chiral_F` in
+`table` and `point-table`, in all chiral coordinates.
+
+Let the external weights be in the order `1234` in the channel `(12)(34)` and
+in the order `2341` in the channel `(23)(41)`. For standard blocks
+(`z_shift = −h₁−h₂` in the first and `−h₂−h₃` in the second), the crossing
+equation between the two has a factor `z^{h₃+h₄−h₁−h₂}`. With
+
+```
+--z-shift=-(h1+h2+h3+h4)/2  --one-minus-z-shift=(h2+h3-h1-h4)/2
+```
+
+(the values, not the expressions, and with the weights of each channel in its
+own order) this factor is part of the blocks, and the equation has none. These
+blocks are the same for the orders `1234`, `2143`, `3412` and `4321` of the
+external weights.
+
 ### `--regularize {auto, on, off}`
 
 Tri-state. Controls whether the block at a recursion-singular `c` (`c = 1`,
@@ -1220,7 +1241,7 @@ directory:
 {coord}DerivTable[-c{c}]-delta1-{Δ1}-...-delta4-{Δ4}[-spin1-{s1}-...-spin4-{s4}]
     -L{ℓ}-lambda{Λ}-npoles{K}[-poles{Selection}][-sharedNodes]
     [-basis{Basis}][-parityExt{p1}{p2}{p3}{p4}][-parityExch{p}]-chiralNorm{N}
-    [-zShift{S}][-zbShift{S}][-zCenter{z0}][-zbCenter{zb0}][-gap{G}]-order{O}.m
+    [-zShift{S}][-zbShift{S}][-omzShift{S}][-zCenter{z0}][-zbCenter{zb0}][-gap{G}]-order{O}.m
 ```
 
 A bracketed tag appears only away from its default: a `--pole-selection`
@@ -1248,7 +1269,7 @@ The labels that identify the block (central charge, external weights, centers,
 the positivity anchor `variable_minus_x`, a tower's `twist`, a point block's
 `point_value`) and the interpolation sample coordinates are exact: terminating
 decimals, or `"p/q"` for a nonterminating rational. Other metadata (`z_shift`,
-`zbar_shift`, `chiral_normalization_N`, `central_charge_evaluated`,
+`zbar_shift`, `one_minus_z_shift`, `chiral_normalization_N`, `central_charge_evaluated`,
 `onept_d_ext`, the verified range) are decimals at the metadata digits, as are
 all Mathematica metadata. Readers accept either spelling of every label, and
 compare a block file's labels with a problem's up to roundoff. Computed
@@ -1304,6 +1325,7 @@ SDPB's positivity region is `x >= 0`.
 | `parity_projection`, `parity_basis`, `parity_external`, `parity_exchanged`, `parity_smoothing` | parity data; `null` where it does not apply |
 | `z_center`, `zbar_center` | the expansion point (default `0.5`; a chiral table has only `z_center`) |
 | `z_shift`, `zbar_shift` | the kinematic exponent shifts (`--z-shift`, `--zbar-shift`) |
+| `one_minus_z_shift` | the shift of the exponent of `1 - z` (`--one-minus-z-shift`); written only if it is nonzero |
 | `chiral_normalization_N` | the block normalization `N` |
 | `lambda`, `order`, `npoles` | `--lambda`, `--order`, and the sphere pole cap (without a cap, the number kept); forced positive poles come on top. Torus one-point `npoles` counts all kept poles and `npoles_requested` records the cap on the remainder |
 | `pole_selection` | the selector that chose them (order-reduced tables only) |

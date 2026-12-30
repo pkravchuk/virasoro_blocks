@@ -497,7 +497,7 @@ def _chiral_geometry_series_coeffs(h_externals, n_terms, b, z_shift, sigma,
                                    coord_key="z"):
     """Delta-independent coordinate-Taylor coeffs (q(z(u)) and the prefactor
     base, expanded around ``u = u_symmetric``), cached by
-    (precision, n_terms, coordinate, b, h_ext, z_shift).
+    (precision, n_terms, coordinate, b, h_ext, z_shift, exponent of 1 - z).
 
     These are the only transcendental work in the series block evaluator
     (`precision.taylor_coefficients` of the smooth nome/theta geometry composed with the chiral
@@ -520,6 +520,7 @@ def _chiral_geometry_series_coeffs(h_externals, n_terms, b, z_shift, sigma,
         _geometry_scalar_key(b),
         tuple(_geometry_scalar_key(hi) for hi in h_externals),
         _geometry_scalar_key(z_shift),
+        _geometry_scalar_key(exp_omz),
     )
     cached = _GEOMETRY_CACHE.get(key)
     if cached is not None:
@@ -611,6 +612,7 @@ def _chiral_series_evaluator(
     q_order: int,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
     z_of_u=None,
     u_symmetric=None,
     coord_key="z",
@@ -667,6 +669,7 @@ def _chiral_series_evaluator(
             int(q_order),
             _chiral_eval_memo_scalar_key(chiral_norm),
             _chiral_eval_memo_scalar_key(z_shift),
+            _chiral_eval_memo_scalar_key(one_minus_z_shift),
             z_of_u,
             _chiral_eval_memo_scalar_key(u_symmetric),
             str(coord_key),
@@ -684,7 +687,7 @@ def _chiral_series_evaluator(
     def build():
         return _chiral_series_evaluator_uncached(
             h_externals, n_terms, b=b, c=c, q_order=q_order,
-            chiral_norm=chiral_norm, z_shift=z_shift,
+            chiral_norm=chiral_norm, z_shift=z_shift, one_minus_z_shift=one_minus_z_shift,
             z_of_u=z_of_u, u_symmetric=u_symmetric, coord_key=coord_key,
             merged_c0=merged_c0, kac_limit=kac_limit,
         )
@@ -704,7 +707,7 @@ def _chiral_series_evaluator(
             c if c is not None else _c_input_of_b(b), f"series_evaluator:{coord_key}:{n_terms}:{kac_limit}", build,
             h_externals=h_externals, q_order=q_order,
             fingerprint=lambda ev: None if ev is None else ev(probe_h), return_guard=True,
-            cache_context=(z_of_u, u_symmetric, chiral_norm, z_shift, b),
+            cache_context=(z_of_u, u_symmetric, chiral_norm, z_shift, one_minus_z_shift, b),
         )
         if extra and evaluate is not None:
             evaluate = _at_guard_precision(evaluate, mp.mp.dps + extra)
@@ -750,6 +753,7 @@ def _chiral_series_evaluator_uncached(
     q_order: int,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
     z_of_u=None,
     u_symmetric=None,
     coord_key="z",
@@ -774,6 +778,7 @@ def _chiral_series_evaluator_uncached(
     differentiation. The kinematic ``z_shift`` exponent stays a power of ``z``
     (so it composes through ``z(u)`` unchanged), matching the slow per-``h``
     Taylor builders for every coordinate.
+    ``one_minus_z_shift`` is added to the exponent of ``1 - z`` in the same way.
 
     At a singular c, an ``h`` ON a Kac weight gets the block ``kac_limit`` selects
     (:func:`~virasoro_blocks.recursion.kac_limit_mode`; the irreducible module's by default).
@@ -792,6 +797,8 @@ def _chiral_series_evaluator_uncached(
     sigma = (c_val - 1) / 24
     exp_z = sigma + z_shift_val
     exp_omz = sigma - h_externals[1] - h_externals[2]
+    if one_minus_z_shift is not None:
+        exp_omz = exp_omz + one_minus_z_shift
     exp_theta = (c_val - 1) / 2 - 4 * sum(h_externals)
 
     # Delta-independent coordinate-Taylor coefficients (cached across sample
@@ -1743,6 +1750,7 @@ def chiral_z_series_evaluator(
     q_order: int,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
 ):
     """Return a callable ``h -> [F-Taylor coeffs around z = 1/2]`` (flint series).
 
@@ -1753,7 +1761,7 @@ def chiral_z_series_evaluator(
     """
     return _chiral_series_evaluator(
         h_externals, n_terms, b=b, c=c, q_order=q_order,
-        chiral_norm=chiral_norm, z_shift=z_shift,
+        chiral_norm=chiral_norm, z_shift=z_shift, one_minus_z_shift=one_minus_z_shift,
         z_of_u=None, u_symmetric=None, coord_key="z",
     )
 
@@ -1767,6 +1775,7 @@ def chiral_y_series_evaluator(
     q_order: int,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
 ):
     """Return a callable ``h -> [F-Taylor coeffs around y = 0]`` (flint series).
 
@@ -1779,7 +1788,7 @@ def chiral_y_series_evaluator(
     """
     return _chiral_series_evaluator(
         h_externals, n_terms, b=b, c=c, q_order=q_order,
-        chiral_norm=chiral_norm, z_shift=z_shift,
+        chiral_norm=chiral_norm, z_shift=z_shift, one_minus_z_shift=one_minus_z_shift,
         z_of_u=z_of_y, u_symmetric=y_symmetric(), coord_key="y",
     )
 
@@ -1793,6 +1802,7 @@ def chiral_q_series_evaluator(
     q_order: int,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
 ):
     """Return a callable ``h -> [F-Taylor coeffs around q = exp(-pi)]``.
 
@@ -1802,19 +1812,19 @@ def chiral_q_series_evaluator(
     """
     return _chiral_series_evaluator(
         h_externals, n_terms, b=b, c=c, q_order=q_order,
-        chiral_norm=chiral_norm, z_shift=z_shift,
+        chiral_norm=chiral_norm, z_shift=z_shift, one_minus_z_shift=one_minus_z_shift,
         z_of_u=z_of_q, u_symmetric=q_symmetric(), coord_key="q",
     )
 
 
 def chiral_x_series_evaluator(
     h_externals: Sequence, n_terms: int, *, b=None, c=None, q_order: int,
-    chiral_norm=None, z_shift=None,
+    chiral_norm=None, z_shift=None, one_minus_z_shift=None,
 ):
     """Return a cached evaluator of [X^m] F(h, z(X)) at X = 0."""
     return _chiral_series_evaluator(
         h_externals, n_terms, b=b, c=c, q_order=q_order,
-        chiral_norm=chiral_norm, z_shift=z_shift,
+        chiral_norm=chiral_norm, z_shift=z_shift, one_minus_z_shift=one_minus_z_shift,
         z_of_u=z_of_x, u_symmetric=x_symmetric(), coord_key="x",
     )
 

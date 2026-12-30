@@ -1196,7 +1196,8 @@ def _tag_root_provenance(root_provenance, side: str):
     return [(side, tuple(provenance)) for provenance in root_provenance]
 
 
-def _flint_taylor_series(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift_val, h2, h3, N):
+def _flint_taylor_series(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift_val, h2, h3, N,
+                         one_minus_z_shift=0):
     """Compute q, log(E), and A Taylor series using flint acb_series.
 
     Returns (q_series, log_e_series, a_series) as lists of mp.mpf coefficients.
@@ -1214,12 +1215,13 @@ def _flint_taylor_series(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift
     flint_ctx.cap = n_terms
     try:
         return _flint_taylor_series_impl(
-            z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift_val, h2, h3, N)
+            z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift_val, h2, h3, N, one_minus_z_shift)
     finally:
         flint_ctx.cap = old_cap
 
 
-def _flint_taylor_series_impl(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift_val, h2, h3, N):
+def _flint_taylor_series_impl(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_shift_val, h2, h3, N,
+                              one_minus_z_shift):
     """Inner body of `_flint_taylor_series`; run with ``ctx.cap == n_terms``.
 
     Uses flint's compiled power-series arithmetic (elliptic_k, exp, log on
@@ -1300,12 +1302,12 @@ def _flint_taylor_series_impl(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_
     E_series = sixteen_over_N * q_series
     log_E_series = E_series.log()
 
-    # A(z) = (16q)^{-sigma} * z^{sigma+z_shift} * (1-z)^{sigma-h2-h3} * theta3^{theta_exp}
+    # A(z) = (16q)^{-sigma} * z^{sigma+z_shift} * (1-z)^{sigma-h2-h3+one_minus_z_shift} * theta3^{theta_exp}
     sixteen_q = sixteen_s * q_series
     factor1 = ((-sigma_f) * sixteen_q.log()).exp()
     exp_z = sigma_f + z_shift_f
     factor2 = (exp_z * z_series.log()).exp()
-    exp_omz = sigma_f - h2_f - h3_f
+    exp_omz = sigma_f - h2_f - h3_f + _to_acb(one_minus_z_shift)
     factor3 = (exp_omz * one_minus_z.log()).exp()
 
     # theta3(0, q) = 1 + 2*sum_{n>=1} q^{n^2}
@@ -1453,7 +1455,7 @@ def chiral_symbolic_useries(h_externals, n_terms: int, *, b, c, skeleton: bool =
         h_externals=h_externals, q_order=kwargs["q_order"],
         fingerprint=lambda cs: [cs.chiral_coeff(m, probe_h) for m in range(n_terms)],
         cache_context=(b, kwargs['z_of_u'], kwargs['u_symmetric'], kwargs.get('chiral_norm'),
-                       kwargs.get('z_shift'), kwargs.get('symbolic_guard', True)),
+                       kwargs.get('z_shift'), kwargs.get('one_minus_z_shift'), kwargs.get('symbolic_guard', True)),
     ))
 
 
@@ -1482,6 +1484,7 @@ def _chiral_symbolic_useries_impl(
     q_order: int,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
     symbolic_guard: bool = True,
     skeleton: bool = False,
 ) -> ChiralSymbolic:
@@ -1491,6 +1494,7 @@ def _chiral_symbolic_useries_impl(
     helper; the public table builders do the b/c bookkeeping). `chiral_norm`
     selects N (default 16). `z_shift` controls the z-exponent in the block
     prefactor (default 0, giving z^h behavior; pass -h1-h2 for crossing).
+    `one_minus_z_shift` is added to the exponent of 1 - z (default 0).
 
     With ``skeleton=True`` the numerator coefficients are not built: only the
     Kac denominator / roots / provenance and the per-u-power numerator
@@ -1558,6 +1562,7 @@ def _chiral_symbolic_useries_impl(
 
         # Resolve z_shift: default 0
         _z_shift_val = mp.mpf(0) if z_shift is None else _coerce_ext(z_shift)
+        _omz_shift_val = mp.mpf(0) if one_minus_z_shift is None else _coerce_ext(one_minus_z_shift)
 
         exp_base = E_of_u(u_symmetric)
 
@@ -1601,6 +1606,7 @@ def _chiral_symbolic_useries_impl(
             h2,
             h3,
             N,
+            _omz_shift_val,
         )
 
         # Pick the accumulator field from the Taylor series: real inputs at a
@@ -2711,6 +2717,7 @@ def _F_chiral_poly_table(
     q_order,
     chiral_norm=None,
     z_shift=None,
+    one_minus_z_shift=None,
     center=None,
     coordinate: str = "z",
     skeleton=False,
@@ -2729,6 +2736,7 @@ def _F_chiral_poly_table(
         q_order=q_order,
         chiral_norm=chiral_norm,
         z_shift=z_shift,
+        one_minus_z_shift=one_minus_z_shift,
         skeleton=skeleton,
     )
     table = _build_F_chiral_poly_table(cs, m_max)
@@ -2739,6 +2747,7 @@ def _F_chiral_poly_table(
         "q_order": q_order,
         "chiral_norm": chiral_norm,
         "z_shift": z_shift,
+        "one_minus_z_shift": one_minus_z_shift,
         "center": center,
     }
     return table
@@ -2746,7 +2755,7 @@ def _F_chiral_poly_table(
 
 def F_z_poly_table(
     h_externals, m_max, *, b=None, c=None, q_order: int, chiral_norm=None,
-    z_shift=None, zbar_shift=None, center=None, skeleton=False,
+    z_shift=None, zbar_shift=None, one_minus_z_shift=None, center=None, skeleton=False,
 ) -> DeltaDerivTable:
     """Symbolic-in-h chiral F(h, z) Taylor table around z = 1/2.
 
@@ -2758,13 +2767,13 @@ def F_z_poly_table(
     return _F_chiral_poly_table(
         z_of_u, u_sym, h_externals, m_max,
         b=b, c=c, q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
-        center=center, coordinate="z", skeleton=skeleton,
+        one_minus_z_shift=one_minus_z_shift, center=center, coordinate="z", skeleton=skeleton,
     )
 
 
 def F_y_poly_table(
     h_externals, m_max, *, b=None, c=None, q_order: int, chiral_norm=None,
-    z_shift=None, zbar_shift=None, center=None, skeleton=False,
+    z_shift=None, zbar_shift=None, one_minus_z_shift=None, center=None, skeleton=False,
 ) -> DeltaDerivTable:
     """Symbolic-in-h chiral F(h, z(y)) Taylor table around y = 0.
 
@@ -2774,13 +2783,13 @@ def F_y_poly_table(
     return _F_chiral_poly_table(
         z_of_u, u_sym, h_externals, m_max,
         b=b, c=c, q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
-        center=center, coordinate="y", skeleton=skeleton,
+        one_minus_z_shift=one_minus_z_shift, center=center, coordinate="y", skeleton=skeleton,
     )
 
 
 def F_q_poly_table(
     h_externals, m_max, *, b=None, c=None, q_order: int, chiral_norm=None,
-    z_shift=None, zbar_shift=None, center=None, skeleton=False,
+    z_shift=None, zbar_shift=None, one_minus_z_shift=None, center=None, skeleton=False,
 ) -> DeltaDerivTable:
     """Symbolic-in-h chiral F(h, z(q)) Taylor table around q = exp(-pi).
 
@@ -2790,20 +2799,20 @@ def F_q_poly_table(
     return _F_chiral_poly_table(
         z_of_u, u_sym, h_externals, m_max,
         b=b, c=c, q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
-        center=center, coordinate="q", skeleton=skeleton,
+        one_minus_z_shift=one_minus_z_shift, center=center, coordinate="q", skeleton=skeleton,
     )
 
 
 def F_x_poly_table(
     h_externals, m_max, *, b=None, c=None, q_order: int, chiral_norm=None,
-    z_shift=None, zbar_shift=None, center=None, skeleton=False,
+    z_shift=None, zbar_shift=None, one_minus_z_shift=None, center=None, skeleton=False,
 ) -> DeltaDerivTable:
     """Symbolic-in-h chiral table in X, with center given as a z cross ratio."""
     z_of_u, u_sym = _resolve_center_u("x", center)
     return _F_chiral_poly_table(
         z_of_u, u_sym, h_externals, m_max,
         b=b, c=c, q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
-        center=center, coordinate="x", skeleton=skeleton,
+        one_minus_z_shift=one_minus_z_shift, center=center, coordinate="x", skeleton=skeleton,
     )
 
 
@@ -3866,6 +3875,7 @@ def build_chiral_cache(
     chiral_norm=None,
     z_shift=None,
     zbar_shift=None,
+    one_minus_z_shift=None,
     symbolic_guard: bool = True,
     skeleton: bool = False,
     truncated: bool = False,
@@ -3882,6 +3892,8 @@ def build_chiral_cache(
     denominator / roots / provenance and the numerator degrees (no numerator
     coefficients) -- the cheap build for the numeric-sampler interpolation
     path. See :func:`chiral_symbolic_useries`.
+
+    ``one_minus_z_shift`` is for chiral tables, which use only ``cs_h``.
 
     Returns ``dict[coord, (cs_h, cs_hbar)]`` where ``cs_hbar`` is ``None``
     when ``hbar_externals`` is ``None`` (the scalar G and chiral F paths use
@@ -3907,6 +3919,10 @@ def build_chiral_cache(
     for coord in coordinates:
         if coord not in _COORD_CHIRAL_FAMILY:
             raise ValueError(f"unknown coord {coord!r}")
+    if one_minus_z_shift is not None and (
+        hbar_externals is not None or any(COORDINATES[coord].kind != "chiral" for coord in coordinates)
+    ):
+        raise ValueError("one_minus_z_shift is for chiral blocks")
 
     # Group coords by chiral family and find the max n_terms for each group.
     # Each family builds its ChiralSymbolic once at the max; coords in the
@@ -3927,6 +3943,7 @@ def build_chiral_cache(
             h_externals, n_terms,
             b=b, c=c, z_of_u=z_of_u, u_symmetric=u_sym,
             q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
+            one_minus_z_shift=one_minus_z_shift,
             symbolic_guard=symbolic_guard, skeleton=skeleton,
         )
         if hbar_externals is None:
@@ -3995,6 +4012,7 @@ def build_table_from_cache(
             "q_order": getattr(cs_h, "q_order", None),
             "chiral_norm": getattr(cs_h, "chiral_norm", None),
             "z_shift": getattr(cs_h, "z_shift", None),
+            "one_minus_z_shift": getattr(cs_h, "one_minus_z_shift", None),
             "center": None,
         }
         return table
@@ -4744,6 +4762,7 @@ def _coordinate_series_from_sampler(sampler, n_terms: int, *, externals=None,
         h2,
         h3,
         N,
+        getattr(sampler, "one_minus_z_shift", None) or 0,
     )
 
     while len(q_series) < n_terms:
@@ -10434,7 +10453,7 @@ class _NumericChiralSampler(_PrecisionAwareNumericSampler):
     _precision_caches = ('_cache', '_evaluate')
 
     def __init__(self, coordinate, h_externals, m_max, *, b, c, q_order,
-                 chiral_norm, z_shift, center=None):
+                 chiral_norm, z_shift, one_minus_z_shift=None, center=None):
         m_max = _integer_control('m_max', m_max)
         q_order = _integer_control('q_order', q_order)
         if coordinate not in self._COORD_EVALUATOR_FN:
@@ -10448,6 +10467,7 @@ class _NumericChiralSampler(_PrecisionAwareNumericSampler):
         self.q_order = q_order
         self.chiral_norm = chiral_norm
         self.z_shift = z_shift
+        self.one_minus_z_shift = one_minus_z_shift
         self.center = center
         spec = COORDINATES[coordinate]
         # The chiral half F(h, z) has a single expansion point; `center` (a
@@ -10479,6 +10499,7 @@ class _NumericChiralSampler(_PrecisionAwareNumericSampler):
                     q_order=self.q_order,
                     chiral_norm=self.chiral_norm,
                     z_shift=self.z_shift,
+                    one_minus_z_shift=self.one_minus_z_shift,
                 )
             else:
                 # Off-center: recenter the single chiral expansion at u(center).
@@ -10491,6 +10512,7 @@ class _NumericChiralSampler(_PrecisionAwareNumericSampler):
                     q_order=self.q_order,
                     chiral_norm=self.chiral_norm,
                     z_shift=self.z_shift,
+                    one_minus_z_shift=self.one_minus_z_shift,
                     z_of_u=spec.z_of_u,
                     u_symmetric=self._u_center,
                     coord_key=spec.chiral_var,
@@ -10604,7 +10626,7 @@ def build_numeric_sampler(
     coordinate, *, chiral, spinning, projected,
     h_externals, hbar_externals, ell, m_max, n_max,
     b=None, c, q_order, chiral_norm,
-    z_shift=None, zbar_shift=None, center=None, center_bar=None,
+    z_shift=None, zbar_shift=None, one_minus_z_shift=None, center=None, center_bar=None,
     parity=None, parity_external=None, exchanged_parity="1",
 ):
     """Construct the robust numeric-recursion block sampler for one basis.
@@ -10635,8 +10657,10 @@ def build_numeric_sampler(
         return _NumericChiralSampler(
             coordinate, h_externals, m_max,
             b=b, c=c, q_order=q_order, chiral_norm=chiral_norm,
-            z_shift=z_shift, center=center,
+            z_shift=z_shift, one_minus_z_shift=one_minus_z_shift, center=center,
         )
+    if one_minus_z_shift is not None:
+        raise ValueError("one_minus_z_shift is for chiral blocks")
     if spinning or projected:
         return _NumericOrderedBlockSampler(
             coordinate, h_externals, hbar_externals, ell, m_max, n_max,

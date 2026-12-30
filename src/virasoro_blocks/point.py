@@ -107,7 +107,7 @@ def _check_point_pole(*, basis, ell, point_value, h_externals, hbar_externals,
 def _point_grid(
     coordinate, *, basis, ell, point_value, h_externals, hbar_externals,
     lam, c, q_order, chiral_norm, z_shift, zbar_shift, center, center_bar,
-    parity, parity_external, exchanged_parity, regularize="auto",
+    parity, parity_external, exchanged_parity, regularize="auto", one_minus_z_shift=None,
 ):
     """Robust numeric ``[m][n]`` block grid at ``point_value`` for one coordinate,
     over the kept-pairs triangle. Returns ``(grid_by_pair, m_max, n_max)``."""
@@ -149,7 +149,7 @@ def _point_grid(
         h_externals=h_externals, hbar_externals=hbar_externals, ell=ell,
         m_max=m_max, n_max=n_max, b=None, q_order=q_order,
         chiral_norm=chiral_norm, z_shift=z_shift, zbar_shift=zbar_shift,
-        center=center, center_bar=center_bar, parity=parity,
+        one_minus_z_shift=one_minus_z_shift, center=center, center_bar=center_bar, parity=parity,
         parity_external=parity_external, exchanged_parity=exchanged_parity,
     )
 
@@ -178,7 +178,7 @@ def point_block_table(
     coordinates, *, basis, ell, point_value, h_externals, hbar_externals=None,
     lam, c=None, q_order=None, chiral_norm=None, z_shift=None, zbar_shift=None,
     center=None, center_bar=None, parity=None, parity_external=None,
-    exchanged_parity="1", regularize="auto",
+    exchanged_parity="1", regularize="auto", one_minus_z_shift=None,
 ):
     """Build a degree-0 :class:`SerializedDerivTable` freezing the block at
     ``point_value`` (a Delta for 2d bases, a chiral weight h for chiral bases).
@@ -197,6 +197,7 @@ def point_block_table(
     parity-projected basis. Matching compares the supplied exact labels.
     Chiral bases require ell=0 and have one weight list and one shift. Redundant
     antiholomorphic inputs must match their holomorphic counterparts.
+    ``one_minus_z_shift`` is for ``chiral_F`` only.
     """
     from .evaluation import _label
     from .numeric_input import (
@@ -220,6 +221,10 @@ def point_block_table(
     c = None if c is None else literal_number(_label(c))
     z_shift = None if z_shift is None else literal_number(_label(z_shift))
     zbar_shift = None if zbar_shift is None else literal_number(_label(zbar_shift))
+    if one_minus_z_shift is not None:
+        if basis != "chiral_F":
+            raise ValueError("one_minus_z_shift is for the chiral_F basis")
+        one_minus_z_shift = literal_number(_label(one_minus_z_shift))
     if basis in _CHIRAL_BASES:
         if ell != 0:
             raise ValueError("chiral point tables require ell=0")
@@ -249,6 +254,7 @@ def point_block_table(
             zbar_shift=zbar_shift, center=center, center_bar=center_bar,
             parity=parity, parity_external=parity_external,
             exchanged_parity=exchanged_parity, regularize=regularize,
+            one_minus_z_shift=one_minus_z_shift,
         )
         # Always lam + 1 rows, as the ordinary table path writes: an odd-parity
         # folded grid keeps m <= lam - 1 only, and the writers infer lambda

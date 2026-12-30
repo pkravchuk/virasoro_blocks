@@ -127,7 +127,7 @@ def _refuse_unused_table_fields(request, *, spin) -> None:
     if request.point:
         unused.append("point")
     if torus:
-        unused += [name for name in ("chiral_norm", "z_shift", "zbar_shift", "center", "center_bar", "parity",
+        unused += [name for name in ("chiral_norm", "z_shift", "zbar_shift", "one_minus_z_shift", "center", "center_bar", "parity",
                                      "h_ext", "hbar_ext", "delta_ext", "spin_ext") if given(name)]
         if request.policy.pole_selection is not None:
             unused.append("policy.pole_selection")
