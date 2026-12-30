@@ -13,6 +13,8 @@ Transforms exposed here:
                              z(y) = (1 + y)^2 / (2 (1 + y^2)), y(1/2) = 0, y -> -y under
                              crossing z -> 1 - z. Used by `yyb` and the folded `ws`
                              coordinate.
+    x          - Virasoro disk coordinate X = (i-tau)/(i+tau), chiral only.
+                 At z = 1/2, X = 0. Crossing sends X to -X.
     q          - elliptic nome. q(z) = exp(-pi K(1-z)/K(z)),
                              inverse z(q) = (theta_2(0,q) / theta_3(0,q))^4.
                              Used by `qqb` and `qqb_ws`. q_from_z lives in `recursion` for
@@ -22,7 +24,7 @@ Each transform u(z) has:
   - `u_of_z(z)`: forward
   - `z_of_u(u)`: inverse
   - `COORDINATES[name].u_symmetric()`: closed-form value of u(1/2) (`z_symmetric()`, `y_symmetric()`,
-    `q_symmetric()` for the three chiral variables)
+    `q_symmetric()`, or `x_symmetric()`)
   - `u_series_around_half(n_terms)`: Taylor coefficients [c_0, ..., c_{n_terms-1}]
     of u(z) around z = 1/2 (so u(z) = sum_k c_k (z - 1/2)^k near z = 1/2).
   - `z_series_around_u_symmetric(n_terms)`: Taylor coefficients of z(u) around
@@ -83,6 +85,46 @@ def y_symmetric():
     """The crossing-symmetric point is y(1/2) = 0."""
     return mp.mpf(0)
 
+
+def x_of_z(z):
+    """Virasoro disk coordinate on the principal sheet, increasing on (0, 1)."""
+    from .numeric_input import parse_number
+
+    z = _coerce_keep_real(parse_number(z))
+    # K(z) = pi / (2 AGM(1, sqrt(1-z))). Using the two AGMs directly
+    # avoids rounding the argument of K(1-z) to 1 for small positive z.
+    a = mp.agm(1, mp.sqrt(z))
+    b = mp.agm(1, mp.sqrt(1 - z))
+    return (a - b) / (a + b)
+
+
+def x_symmetric():
+    return mp.mpf(0)
+
+
+def z_of_x(x):
+    """Modular lambda at tau = i (1-X)/(1+X) on the open disk."""
+    from .numeric_input import parse_number
+
+    x = _coerce_keep_real(parse_number(x))
+    if not abs(x) < 1:
+        raise ValueError("Virasoro disk coordinate requires |X| < 1")
+    if x == 0:
+        return z_symmetric()
+    # Use the smaller of the two channel nomes near the real endpoints.
+    if mp.re(x) > 0:
+        return 1 - z_of_x(-x)
+    return z_of_q(mp.exp(-mp.pi * (1 - x) / (1 + x)))
+
+
+def _x_nome_series(x0):
+    """FLINT series q(X) at X=x0, using the caller's precision and cap."""
+    from flint import acb, acb_series, arb
+
+    x = acb_series([x0, 1])
+    return (-acb(arb.pi()) * (1 - x) / (1 + x)).exp()
+
+
 def q_of_z(z):
     """Elliptic nome q(z) = exp(-pi K(1-z) / K(z))."""
     return q_from_z(z)
@@ -131,6 +173,16 @@ def z_series_around_y_symmetric(n_terms: int):
     n_terms = _check_n_terms(n_terms)
     return mp.taylor(z_of_y, y_symmetric(), n_terms - 1)
 
+def x_series_around_half(n_terms: int):
+    """Taylor coefficients of X(z) around z = 1/2."""
+    return mp.taylor(x_of_z, z_symmetric(), _check_n_terms(n_terms) - 1)
+
+
+def z_series_around_x_symmetric(n_terms: int):
+    """Taylor coefficients of z(X) around X = 0."""
+    return mp.taylor(z_of_x, x_symmetric(), _check_n_terms(n_terms) - 1)
+
+
 def q_series_around_half(n_terms: int):
     """Taylor coefficients of q(z) around z = 1/2, length n_terms."""
     n_terms = _check_n_terms(n_terms)
@@ -148,7 +200,7 @@ def z_series_around_q_symmetric(n_terms: int):
 
 from collections import namedtuple
 
-# chiral_var:   the chiral expansion variable z / y / q.
+# chiral_var:   the chiral expansion variable z / y / q / x.
 # base_2d:      the non-folded 2d coordinate a folded / radial coordinate
 #               descends from (xt -> zzb), or the coordinate itself for the
 #               non-folded 2d ones; None for the chiral-only coordinates.
@@ -175,6 +227,7 @@ COORDINATES = {
     "qqb_ws_radial": CoordinateSpec("q", "qqb", z_of_q,    q_of_z,    q_symmetric, "radial"),
     "z":             CoordinateSpec("z", None,  _IDENTITY, _IDENTITY, z_symmetric, "chiral"),
     "y":             CoordinateSpec("y", None,  z_of_y,    y_of_z,    y_symmetric, "chiral"),
+    "x":             CoordinateSpec("x", None,  z_of_x,    x_of_z,    x_symmetric, "chiral"),
     "q":             CoordinateSpec("q", None,  z_of_q,    q_of_z,    q_symmetric, "chiral"),
 }
 

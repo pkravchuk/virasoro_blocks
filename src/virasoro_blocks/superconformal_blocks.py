@@ -88,7 +88,7 @@ BRANCH_NAMES = {
 }
 
 _CHIRAL_COORDINATES = frozenset(
-    name for name, spec in COORDINATES.items() if spec.kind == "chiral"
+    name for name, spec in COORDINATES.items() if spec.kind == "chiral" and name != "x"
 )
 _NON_FOLDED_2D = frozenset(
     name for name, spec in COORDINATES.items() if spec.kind == "non_folded_2d"

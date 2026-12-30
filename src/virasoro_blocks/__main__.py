@@ -25,7 +25,7 @@ Examples::
                    --order 25 --precision 80 --coordinates zzb -o out/
 
     # Chiral-only block F(h, z): one Taylor index, no exchanged spin. Pair
-    # --basis chiral_F with the chiral coordinates {z, y, q}; the chiral path
+    # --basis chiral_F with the chiral coordinates {z, y, q, x}; the chiral path
     # takes external chiral weights via --h-ext (not --delta-ext), and
     # --spin-ranges / --spin-ext / --parity-* are rejected.
     virasoro_blocks table --family virasoro --basis chiral_F \\
@@ -86,6 +86,7 @@ from .table_backends import NUMERIC_SAMPLE_VIA_COORDINATES as _NUMERIC_SAMPLE_VI
 
 _RADIAL_COORDINATES = set(_RADIAL_POLY_TABLE_BUILDERS)
 _CHIRAL_COORDINATES = set(_CHIRAL_POLY_TABLE_BUILDERS)
+_GLOBAL_CHIRAL_COORDINATES = _CHIRAL_COORDINATES - {"x"}
 
 _GLOBAL_2D_BASES = {
     "global_scalar_G",
@@ -382,7 +383,7 @@ def _build_parser(*, prog: str = "virasoro_blocks") -> argparse.ArgumentParser:
              "spinning-external analogues on the non-folded coordinates "
              f"{sorted(_B_POLY_TABLE_BUILDERS)}; "
              f"'global_chiral_F' is the chiral-only global half on "
-             f"{sorted(_CHIRAL_COORDINATES)}. No global basis is inferred by 'auto'.",
+             f"{sorted(_GLOBAL_CHIRAL_COORDINATES)}. No global basis is inferred by 'auto'.",
     )
     p.add_argument(
         "--family",
@@ -1229,6 +1230,8 @@ def _refuse_inapplicable_sphere_flags(parser, args, raw_args):
     is_global = args.block_family == "global" or args.basis in _GLOBAL_BASES
     tower = args.large_spin_lmin is not None
     family_name = "global" if is_global else ("NS" if super_family else "Virasoro")
+    if "x" in args.coordinates and (is_global or super_family):
+        problems.append("the x coordinate is available only for Virasoro chiral_F tables")
     if super_family:
         unused = [flag for flag in ("--sample-via",) if given(flag)]
         if unused:
@@ -1319,7 +1322,7 @@ def _validate_centers(parser, args, *, chiral):
         parser.error(
             "--z-center/--zbar-center are not supported for folded/radial "
             f"coordinates {sorted(bad)}; use a non-folded 2d (zzb/yyb/qqb) "
-            "or chiral (z/y/q) coordinate."
+            "or chiral (z/y/q, also x for Virasoro) coordinate."
         )
 
 
@@ -2365,11 +2368,12 @@ def _main(argv=None, *, invocation_args=None):
         parser.error("--parity-exchanged is only valid together with --parity-project")
 
     if chiral:
-        bad = [co for co in args.coordinates if co not in _CHIRAL_COORDINATES]
+        allowed = _GLOBAL_CHIRAL_COORDINATES if is_global_chiral else _CHIRAL_COORDINATES
+        bad = [co for co in args.coordinates if co not in allowed]
         if bad:
             parser.error(
                 f"--basis {basis} requires chiral coordinates "
-                f"{sorted(_CHIRAL_COORDINATES)}; got {bad}"
+                f"{sorted(allowed)}; got {bad}"
             )
         if using_delta_spin:
             parser.error(
@@ -2403,7 +2407,7 @@ def _main(argv=None, *, invocation_args=None):
         if chiral_coords_requested:
             parser.error(
                 f"chiral coordinates {sorted(_CHIRAL_COORDINATES)} require "
-                f"--basis chiral_F or --basis global_chiral_F; got coordinates {chiral_coords_requested} "
+                f"--basis chiral_F or (except x) --basis global_chiral_F; got coordinates {chiral_coords_requested} "
                 f"with basis {basis!r}"
             )
         if using_chiral_halves and args.hbar_ext is None:

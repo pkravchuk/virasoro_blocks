@@ -42,9 +42,12 @@ from .precision import taylor_coefficients, _validation_tolerance
 
 from .coordinates import (
     COORDINATES,
+    _x_nome_series,
     q_symmetric,
+    x_symmetric,
     y_symmetric,
     z_of_q,
+    z_of_x,
     z_of_y,
     z_symmetric,
 )
@@ -361,8 +364,8 @@ def _flint_geometry_series_coeffs(
             is_q_coord = z_of_u is z_of_q
             is_y_coord = z_of_u is z_of_y
 
-            if is_q_coord:
-                # Theta-native geometry: q is the expansion variable, so the Jacobi
+            if is_q_coord or z_of_u is z_of_x:
+                # Both q and X provide the nome directly. The Jacobi
                 # identities z = (theta2/theta3)^4, 1 - z = (theta4/theta3)^4 let the
                 # whole prefactor be assembled from theta series of q directly --
                 # no z = 16q theta2^4/theta3^4 ratio, no 1 - z subtraction, no log of
@@ -373,7 +376,7 @@ def _flint_geometry_series_coeffs(
                 #   theta3^{exp_theta - 4 exp_z - 4 exp_omz},
                 # with theta2r the reduced theta2 (its q^{1/4} folded into 16q).
                 # Share one theta3 series across the factors.
-                q_series = acb_series([u0, acb(1)])
+                q_series = acb_series([u0, acb(1)]) if is_q_coord else _x_nome_series(u0)
                 theta2_reduced, theta3, theta4 = theta_sums(q_series, full=True)
                 sixteen_q = acb_series([acb(16)]) * q_series
 
@@ -1804,6 +1807,41 @@ def chiral_q_series_evaluator(
     )
 
 
+def chiral_x_series_evaluator(
+    h_externals: Sequence, n_terms: int, *, b=None, c=None, q_order: int,
+    chiral_norm=None, z_shift=None,
+):
+    """Return a cached evaluator of [X^m] F(h, z(X)) at X = 0."""
+    return _chiral_series_evaluator(
+        h_externals, n_terms, b=b, c=c, q_order=q_order,
+        chiral_norm=chiral_norm, z_shift=z_shift,
+        z_of_u=z_of_x, u_symmetric=x_symmetric(), coord_key="x",
+    )
+
+
+def chiral_x_taylor_fast(
+    h, h_externals: Sequence, n_terms: int, *, b=None, c=None, q_order: int,
+    chiral_norm=None, z_shift=None,
+):
+    """Single-weight wrapper for :func:`chiral_x_series_evaluator`."""
+    return chiral_x_series_evaluator(
+        h_externals, n_terms, b=b, c=c, q_order=q_order,
+        chiral_norm=chiral_norm, z_shift=z_shift,
+    )(h)
+
+
+def chiral_x_taylor(
+    h, h_externals: Sequence, n_terms: int, *, b=None, c=None, q_order: int,
+    chiral_norm=None, z_shift=None,
+):
+    """Taylor coefficients of F(h, z(X)) at X = 0 by numerical differentiation."""
+    return _chiral_taylor(
+        h, h_externals, n_terms, b=b, c=c, q_order=q_order,
+        z_of_u=z_of_x, u_symmetric=x_symmetric(),
+        chiral_norm=chiral_norm, z_shift=z_shift,
+    )
+
+
 def chiral_z_taylor_fast(
     h,
     h_externals: Sequence,
@@ -1980,10 +2018,10 @@ def evaluate_block(
     if spec is None or spec.kind not in _EVALUATE_BLOCK_KINDS:
         raise ValueError(
             f"evaluate_block does not support coord={coord!r}; choose a "
-            f"non-folded 2d coordinate (zzb/yyb/qqb) or a chiral one (z/y/q)"
+            f"non-folded 2d coordinate (zzb/yyb/qqb) or a chiral one (z/y/q/x)"
         )
     b = _resolve_b(b, c)
-    coord_key = spec.chiral_var  # "z" / "y" / "q"
+    coord_key = spec.chiral_var
     z_of_u = spec.z_of_u
     u_of_z = spec.u_of_z
 
@@ -2379,6 +2417,8 @@ def _global_chiral_taylor_flint_at_work(
             z_series = (one_plus_y * one_plus_y) / (
                 acb_series([acb(2)]) * (one_series + y_series * y_series)
             )
+        elif z_of_u is z_of_x:
+            raise ValueError("the x coordinate is available only for Virasoro blocks")
         else:
             # z-coordinate (identity): z = u
             z_series = acb_series([u0, acb(1)])
@@ -2452,6 +2492,8 @@ def _global_chiral_series_evaluator(
             z_series = (one_plus_y * one_plus_y) / (
                 acb_series([acb(2)]) * (one_series + y_series * y_series)
             )
+        elif z_of_u is z_of_x:
+            raise ValueError("the x coordinate is available only for Virasoro blocks")
         else:
             z_series = acb_series([u0, acb(1)])
         return A, z_series, z_series.log()

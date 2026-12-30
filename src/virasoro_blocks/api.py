@@ -19,6 +19,9 @@ _EXPORTS = {
     "parity_reversed_B_block": (".composer", "parity_reversed_B_block"),
     "q_of_z": (".coordinates", "q_of_z"),
     "q_symmetric": (".coordinates", "q_symmetric"),
+    "x_of_z": (".coordinates", "x_of_z"),
+    "x_symmetric": (".coordinates", "x_symmetric"),
+    "z_of_x": (".coordinates", "z_of_x"),
     "z_of_q": (".coordinates", "z_of_q"),
     "z_symmetric": (".coordinates", "z_symmetric"),
     "BlockPoleError": (".evaluation", "BlockPoleError"),
@@ -96,14 +99,14 @@ def _refuse_unused_table_fields(request, *, spin) -> None:
     """Reject fields that do not apply to the requested table family and basis."""
     import mpmath as mp
 
-    from .requests import RequestValidationError
+    from .requests import RequestValidationError, VIRASORO_CHIRAL_COORDINATES
 
     def given(name):
         return getattr(request, name) is not None
 
     torus = request.family.startswith("torus")
     chiral = request.basis.endswith("chiral_F") or (
-        request.basis == "auto" and any(c in ("z", "y", "q")
+        request.basis == "auto" and any(c in VIRASORO_CHIRAL_COORDINATES
                                       for c in (request.coordinates or (request.coordinate,))))
     unused = []
     if request.family not in ("ns", "ramond") and request.sector != "even":
@@ -163,9 +166,11 @@ def _refuse_unknown_options(adapter, options) -> None:
 
 def _is_scalar_G(request) -> bool:
     """Whether ``request`` builds a scalar_G table (explicitly, or under basis='auto': scalar externals, 2d)."""
+    from .requests import VIRASORO_CHIRAL_COORDINATES
+
     if request.basis != "auto":
         return request.basis.endswith("scalar_G")
-    if request.family.startswith("torus") or any(c in ("z", "y", "q")
+    if request.family.startswith("torus") or any(c in VIRASORO_CHIRAL_COORDINATES
                                                for c in (request.coordinates or (request.coordinate,))):
         return False
     spinning = any(s != 0 for s in (request.spin_ext or ())) or (
@@ -216,6 +221,9 @@ __all__ = [
     "q_symmetric",
     "serialize_deriv_tables",
     "serialized_table_from_json",
+    "x_of_z",
+    "x_symmetric",
+    "z_of_x",
     "z_of_q",
     "z_symmetric",
     "validate_request",

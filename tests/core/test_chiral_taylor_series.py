@@ -1,7 +1,7 @@
 """Compare singular-c chiral Taylor series with numerical differentiation.
 
 The flint series for ``exp(h log E(u)) A(u) H(q(u))`` must agree with
-numerical derivatives at c=1, on and off Kac weights, in all three chiral
+numerical derivatives at c=1, on and off Kac weights, in all chiral
 coordinates.
 """
 from fractions import Fraction as F
@@ -27,7 +27,7 @@ def _numeric(h, H, h_ext, n_terms, z_of_u, u0, z_shift):
     return taylor_coefficients(block, u0, n_terms - 1)
 
 
-@pytest.mark.parametrize("coord", ["z", "y", "q"])
+@pytest.mark.parametrize("coord", ["z", "y", "q", "x"])
 @pytest.mark.parametrize("h", [F(5, 2), F(25, 4), F(9)])          # generic, and on the c = 1 Kac locus n^2/4
 def test_series_chiral_taylor_equals_numerical_derivatives(coord, h):
     with mp.workdps(30):

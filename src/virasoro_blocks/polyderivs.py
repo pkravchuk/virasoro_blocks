@@ -52,9 +52,11 @@ from .parallel import usable_workers, validate_worker_count
 
 from .coordinates import (
     COORDINATES,
+    _x_nome_series,
     q_symmetric,
     y_symmetric,
     z_of_q,
+    z_of_x,
     z_of_y,
     z_symmetric,
 )
@@ -1248,9 +1250,8 @@ def _flint_taylor_series_impl(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_
     is_y_coord = (z_of_u is z_of_y)
 
     q_series_known = None
-    if is_q_coord:
-        # q-coordinate: the nome IS the coordinate, so q(u) = u exactly and
-        #   q_series = u0 + (u - u0).
+    if is_q_coord or z_of_u is z_of_x:
+        # The nome is either the variable itself or the explicit series q(X).
         # The prefactor still needs z(q). Although theta2(0,q) alone carries a
         # q^{1/4}, the ratio z(q) = (theta2/theta3)^4 is a clean *integer* power
         # series in q (the q^{1/4} becomes q^1 under the 4th power), so flint can
@@ -1260,7 +1261,7 @@ def _flint_taylor_series_impl(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_
         #   z(q) = 16 q (sum_{n>=0} q^{n(n+1)})^4 / (1 + 2 sum_{n>=1} q^{n^2})^4.
         # Bound the omitted Taylor coefficients at the actual nome, including
         # the derivative order; a symmetric-point term count is insufficient.
-        q_series_known = acb_series([u0, 1])
+        q_series_known = acb_series([u0, 1]) if is_q_coord else _x_nome_series(u0)
         from .theta_series import theta_series
         theta2_reduced, theta3_z, _ = theta_series(q_series_known, full=True)
         z_series = (acb_series([acb(16)]) * q_series_known
@@ -1284,8 +1285,7 @@ def _flint_taylor_series_impl(z_of_u, u_symmetric, n_terms, sigma, theta_exp, z_
     omz_rest = [-c for c in z0_coeffs[1:]]
     one_minus_z = acb_series([omz0] + omz_rest)
 
-    # q(z) = exp(-pi * K(1-z) / K(z)); for the q-coordinate the nome is the
-    # coordinate itself, so reuse the exact q_series and skip the elliptic_k.
+    # Skip the elliptic integrals when q(u) is already known.
     if q_series_known is not None:
         q_series = q_series_known
     else:
@@ -2794,6 +2794,19 @@ def F_q_poly_table(
     )
 
 
+def F_x_poly_table(
+    h_externals, m_max, *, b=None, c=None, q_order: int, chiral_norm=None,
+    z_shift=None, zbar_shift=None, center=None, skeleton=False,
+) -> DeltaDerivTable:
+    """Symbolic-in-h chiral table in X, with center given as a z cross ratio."""
+    z_of_u, u_sym = _resolve_center_u("x", center)
+    return _F_chiral_poly_table(
+        z_of_u, u_sym, h_externals, m_max,
+        b=b, c=c, q_order=q_order, chiral_norm=chiral_norm, z_shift=z_shift,
+        center=center, coordinate="x", skeleton=skeleton,
+    )
+
+
 # --- non-folded symbolic tables: zzb, yyb, qqb ---
 
 
@@ -2805,7 +2818,7 @@ def _resolve_center_u(coord: str, center):
     the legacy behavior). A real ``center != 1/2`` recenters the chiral
     expansion at ``u(center)`` for an off-symmetric point -- for a 2d coordinate
     that is the diagonal ``z = zbar = center`` (off-diagonal needs a separate
-    ``center_bar``); for a chiral coordinate (z/y/q, a single chiral half F(h,z))
+    ``center_bar``); for a chiral coordinate (z/y/q/x, a single chiral half F(h,z))
     there is no zbar, so ``center`` simply moves the single expansion point. See
     :func:`virasoro_blocks.derivs.evaluate_block`. The folded coordinates are
     excluded (their fold geometry is defined relative to the symmetric center).
@@ -3828,7 +3841,8 @@ def _required_n_terms(coord: str, lambda_: int, *, truncated: bool = False) -> i
     full square's 3*lambda. Default False keeps the safe full-square size for
     callers that may still build the (lambda, lambda) folded table.
     """
-    if coord in ("zzb", "yyb", "qqb", "z", "y", "q"):
+    spec = COORDINATES.get(coord)
+    if spec is not None and spec.kind in ("non_folded_2d", "chiral"):
         return lambda_ + 1
     if coord in ("ws", "xt", "qqb_ws"):
         # M_total = m_max + 2*n_max + odd_factor; worst case m=n=lambda, odd=1
@@ -10414,6 +10428,7 @@ class _NumericChiralSampler(_PrecisionAwareNumericSampler):
         "z": "chiral_z_series_evaluator",
         "y": "chiral_y_series_evaluator",
         "q": "chiral_q_series_evaluator",
+        "x": "chiral_x_series_evaluator",
     }
 
     _precision_caches = ('_cache', '_evaluate')

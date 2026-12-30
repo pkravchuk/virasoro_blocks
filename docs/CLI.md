@@ -275,7 +275,7 @@ Run `virasoro_blocks info` to list the complete set of family-prefixed bases.
   ordered `B(h, h̄; z, z̄)` block).
 - Any nonzero external spin + `--parity-project` → `parity_projected_B` (the
   `B_+ / B_-` eigenstate).
-- Only chiral coordinates (`z`, `y`, `q`) requested → `chiral_F` (the chiral
+- Only chiral coordinates (`z`, `y`, `q`, or Virasoro `x`) requested → `chiral_F` (the chiral
   half `F(h, z)`).
 
 You can pass the basis explicitly to override the inference; the CLI then
@@ -473,6 +473,30 @@ Which derivative tables to compute. One or more of:
 | parity-folded | `xt`, `ws`, `qqb_ws` | scalar_G, parity_projected_B |
 | radial slice | `xt_radial`, `ws_radial`, `qqb_ws_radial` | scalar_G, parity_projected_B |
 | chiral | `z`, `y`, `q` | chiral_F, global_chiral_F |
+| Virasoro disk | `x` | chiral_F only |
+
+For Virasoro `table` and `point-table`, `--coordinates x` gives Taylor
+coefficients in the disk coordinate
+
+$$
+X=\frac{i-\tau}{i+\tau},\qquad
+\tau=i\frac{K(1-z)}{K(z)},\qquad
+q(X)=\exp\left[-\pi\frac{1-X}{1+X}\right].
+$$
+
+Thus `z = 1/2` corresponds to `X = 0` and crossing sends `X` to `-X`.
+The entry of order `m` includes `1/m!` and all prefactors. The pole
+selector uses the derivatives in the requested coordinates. At the same
+`--order`, derivatives in `X` are somewhat less accurate than those in `z`
+(about three digits for ten of them); the q-gate takes this into account.
+The disk coordinate is independent of the shifted weight `x = h - gap` in the
+output polynomials. For a single exchanged weight use, for example,
+
+```sh
+virasoro_blocks point-table --family virasoro --basis chiral_F --coordinates x \
+  --central-charge 1.7 --h-ext .1 .15 .15 .1 --exchange-h 2.35 \
+  --lambda 15 --order 48 --precision 100 -o out/
+```
 
 Coordinates written together must share a positivity anchor, exponential base,
 and pole multiset, since one JSON file stores a common prefactor. Order
@@ -480,7 +504,7 @@ reduction can select different poles for different coordinates. If the CLI
 reports that their interpolation prefactors disagree, request each coordinate
 in a separate invocation and output directory.
 
-The `global_*` bases take the same coordinates as their Virasoro counterparts.
+The `global_*` bases take the same coordinates as their Virasoro counterparts except for `x`.
 `global_scalar_G` and `global_parity_projected_B` support the parity-folded
 coordinates and radial slices as well (the interpolation core folds via the
 shared `_fold_parity` recombination); `global_ordered_B`, like the Virasoro
@@ -504,7 +528,7 @@ it need not be `1/2`.
 | `zzb`, `yyb`, `qqb`, unequal centers | `m+n ≤ Λ`, both orientations | `m+n ≤ Λ`, both orientations | rejected |
 | `xt`, `ws`, `qqb_ws` | `m + 2n ≤ Λ_±` (jagged) | rejected | rejected |
 | `*_radial` | `n = 0`, `m ∈ [0, Λ]` | rejected | rejected |
-| `z`, `y`, `q` | rejected | rejected | `m ∈ [0, Λ]` |
+| `z`, `y`, `q`, Virasoro `x` | rejected | rejected | `m ∈ [0, Λ]` |
 
 At unequal centers, swapping the derivative indices also swaps the expansion
 point, so `n > m` entries cannot be recovered from the other half of the table.
@@ -1038,7 +1062,7 @@ expansion variable is internally `u(z)`):
   **off-diagonal** 2d block (`z = Z0 ≠ z̄ = ZB0`). Requires `--z-center`; not
   valid for a chiral basis. Default: the diagonal (`z̄-center = z-center`).
 
-Supported for the non-folded 2d (`zzb`/`yyb`/`qqb`) and chiral (`z`/`y`/`q`)
+Supported for the non-folded 2d (`zzb`/`yyb`/`qqb`) and chiral (`z`/`y`/`q`, also Virasoro `x`)
 coordinates, and for the large-spin tower; the folded/radial coordinates reject
 centers (their fold geometry is defined relative to the symmetric point). The
 chosen centers are recorded in the JSON as `z_center` / `zbar_center` (always
@@ -1256,7 +1280,7 @@ variables, and radial slices keep its `n = 0` column. Torus `vvb` uses
 `(v, vbar)`. `derivs` is jagged: row `m` lists
 only the kept `n = 0, 1, ...` in increasing order (see the
 [truncation table](#coordinates)).  A chiral table drops the `n` axis:
-`derivs[c][m][d]`, with derivatives in `z`, `y`, or `q` as selected.
+`derivs[c][m][d]`, with derivatives in `z`, `y`, `q`, or `x` as selected.
 SDPB's positivity region is `x >= 0`.
 
 | key | meaning |

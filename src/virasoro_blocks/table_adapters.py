@@ -29,6 +29,7 @@ from typing import Any, Mapping
 from .truncation import total_parity_phase
 from .requests import (
     MIN_TABLE_PRECISION,
+    VIRASORO_CHIRAL_COORDINATES as _CHIRAL_TABLE_COORDINATES,
     BlockCapabilities,
     BlockRequest,
     NumericalPolicy,
@@ -156,7 +157,6 @@ class TableAdapter:
         )
 
 
-_CHIRAL_TABLE_COORDINATES = {"z", "y", "q"}
 _NON_FOLDED_TABLE_COORDINATES = {"zzb", "yyb", "qqb"}
 _SHORT_BASES = ("scalar_G", "ordered_B", "parity_projected_B", "chiral_F")
 

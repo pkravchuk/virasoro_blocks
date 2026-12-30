@@ -46,8 +46,13 @@ The main exports are:
   `G[n][m] = G[m][n]`. Folded coordinates store the parity-allowed entries.
   Ordered tables retain the full `m + n <= lambda_order` triangle, including
   for scalar externals.
-- Coordinate helpers: `q_from_z`, `q_of_z`, `q_symmetric`, `z_of_q`, and
-  `z_symmetric`.
+- Coordinate helpers: `q_from_z`, `q_of_z`, `q_symmetric`, `z_of_q`, `z_symmetric`,
+  `x_of_z`, `z_of_x`, and `x_symmetric`.
+
+For Virasoro `table` and `point-table` requests, set `basis="chiral_F"` and
+`coordinates=("x",)` for [disk derivatives](CLI.md#coordinates).
+The center remains a cross ratio `z`. The direct `evaluate` operation still
+takes the original coordinates.
 
 For sphere tables, an explicit `basis="ordered_B"` keeps a single product of
 chiral blocks for scalar or spinning externals. With scalar externals,
@@ -205,8 +210,9 @@ a deeper reference, and `q_truncation_digits`. For these Kac weights, the table'
 ## Superconformal families
 
 The request interface and CLI support the `ns` and `ramond` families. They
-use the same table schema, coordinates, and interpolation format as
-the ordinary Virasoro family. Recognized singular charges, including the N=1
+use the same table schema and interpolation format as the ordinary Virasoro
+family. The chiral disk coordinate `x` is specific to ordinary Virasoro blocks.
+Recognized singular charges, including the N=1
 minimal models and `c = 3/2`, are evaluated at `c` itself by the exact Laurent
 recursion, and interpolated tables use its merged poles. For nonsingular
 charges near a singular value, `NumericalPolicy.c_regularization="on"`

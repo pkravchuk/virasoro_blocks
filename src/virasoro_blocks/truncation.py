@@ -25,7 +25,7 @@ Radial slices (`xt_radial`, `ws_radial`, `qqb_ws_radial`):
   - only n = 0 entries, m in [0, Lambda], for either parity. The Lambda - 1
     cutoff applies only to the two-variable folded coordinates above.
 
-Chiral coordinates (`z`, `y`, `q`):
+Chiral coordinates (`z`, `y`, `q`, and Virasoro `x`):
   - only n = 0 entries, m in [0, Lambda]. The block is one-variable (the
     chiral half F(h, z)), so there is no second derivative index; the writer
     consumes the table as a degenerate (m_max + 1) x 1 layout, the same trick
@@ -34,13 +34,13 @@ Chiral coordinates (`z`, `y`, `q`):
 
 from __future__ import annotations
 
+from .requests import VIRASORO_CHIRAL_COORDINATES as _CHIRAL
 from .numeric_input import literal_number, _integer_control, _integer_spin
 
 
 _NON_FOLDED = {"zzb", "yyb", "qqb"}
 _FOLDED = {"xt", "ws", "qqb_ws"}
 _RADIAL = {"xt_radial", "ws_radial", "qqb_ws_radial"}
-_CHIRAL = {"z", "y", "q"}
 
 
 def _ordinary_basis_name(basis: str | None) -> str | None:

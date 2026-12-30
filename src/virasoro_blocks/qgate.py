@@ -72,6 +72,7 @@ class QConvergenceError(ValueError):
 _COORD_FAMILY = {
     "zzb": "z", "xt": "z", "xt_radial": "z", "z": "z",
     "yyb": "y", "ws": "y", "ws_radial": "y", "y": "y",
+    "x": "x",
     "qqb": "q", "qqb_ws": "q", "qqb_ws_radial": "q", "q": "q",
 }
 
@@ -158,6 +159,8 @@ def _evaluator_factory(coordinate):
         return _derivs.chiral_y_series_evaluator
     if family == "q":
         return _derivs.chiral_q_series_evaluator
+    if family == "x":
+        return _derivs.chiral_x_series_evaluator
     return None
 
 

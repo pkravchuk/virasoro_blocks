@@ -26,6 +26,7 @@ from . import (
 from ..parity import normalize_external_parity, normalize_parity_phase
 from ..requests import (
     MIN_TABLE_PRECISION, BlockPoleError, BlockRequest, NumericalPolicy,
+    VIRASORO_CHIRAL_COORDINATES as _CHIRAL_COORDINATES,
 )
 from ..table_adapters import table_adapter_for
 from ..api import build_table_request
@@ -44,9 +45,8 @@ _BASES = (
 )
 _COORDINATES = (
     "zzb", "yyb", "qqb", "ws", "xt", "qqb_ws",
-    "ws_radial", "xt_radial", "qqb_ws_radial", "z", "y", "q",
+    "ws_radial", "xt_radial", "qqb_ws_radial", *_CHIRAL_COORDINATES,
 )
-_CHIRAL_COORDINATES = {"z", "y", "q"}
 _NON_FOLDED_COORDINATES = {"zzb", "yyb", "qqb"}
 _FOLDED_COORDINATES = {
     "ws", "xt", "qqb_ws", "ws_radial", "xt_radial", "qqb_ws_radial",

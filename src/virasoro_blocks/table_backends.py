@@ -21,6 +21,7 @@ from .polyderivs import (
     B_yyb_poly_table,
     B_zzb_poly_table,
     F_q_poly_table,
+    F_x_poly_table,
     F_y_poly_table,
     F_z_poly_table,
     G_qqb_poly_table,
@@ -102,11 +103,12 @@ _CHIRAL_POLY_TABLE_BUILDERS = {
     "z": F_z_poly_table,
     "y": F_y_poly_table,
     "q": F_q_poly_table,
+    "x": F_x_poly_table,
 }
 _CHIRAL_COORDINATES = set(_CHIRAL_POLY_TABLE_BUILDERS)
 _SKELETON_SAFE_COORDINATES = {
     "zzb", "yyb", "qqb", "ws", "xt", "qqb_ws",
-    "ws_radial", "xt_radial", "qqb_ws_radial", "z", "y", "q",
+    "ws_radial", "xt_radial", "qqb_ws_radial", *_CHIRAL_COORDINATES,
 }
 
 
@@ -158,7 +160,7 @@ def default_sample_via(request, *, method: str) -> str:
     """
     chiral = request.basis in ("chiral_F", "virasoro_chiral_F")
     coordinates = tuple(request.coordinates or (request.coordinate,))
-    allowed = {"z", "y", "q"} if chiral else NUMERIC_SAMPLE_VIA_COORDINATES
+    allowed = _CHIRAL_COORDINATES if chiral else NUMERIC_SAMPLE_VIA_COORDINATES
     if (method != "interpolation" or not request.policy.order
             or request.basis not in ("scalar_G", "chiral_F", "ordered_B", "parity_projected_B")
             or any(coordinate not in allowed for coordinate in coordinates)):

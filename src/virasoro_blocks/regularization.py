@@ -47,7 +47,7 @@ from .precision import taylor_coefficients
 from .singularity import bare_recursion_probes
 
 from .composer import B_block, G_block
-from .coordinates import q_symmetric, y_symmetric, z_of_q, z_of_y, z_symmetric
+from .coordinates import COORDINATES, z_of_q, z_of_x, z_of_y
 from .params import b_from_c, c_from_b, _c_input_of_b, d_rs, imaginary_b_locus, laurent_t_sq_sign
 from .polyderivs import (
     DeltaDerivTable,
@@ -815,23 +815,10 @@ def _series_geometry(coord, h_ext, n_terms, *, c0, q_order, chiral_norm, z_shift
     import virasoro_blocks.derivs as _derivs_local
     from virasoro_blocks.recursion import _resolve_chiral_norm
 
-    # Chiral F coordinates (z / y / q) expand the same single chiral half as
-    # the diagonal two-sided coordinates (zzb / yyb / qqb); only the downstream
-    # assembly (single half vs convolution, jac 1 vs 1/2) differs.
-    if coord in ("zzb", "z"):
-        z_of_u = lambda u: u
-        u0 = z_symmetric()
-        coord_key = "z"
-    elif coord in ("yyb", "y"):
-        z_of_u = z_of_y
-        u0 = y_symmetric()
-        coord_key = "y"
-    elif coord in ("qqb", "q"):
-        z_of_u = z_of_q
-        u0 = q_symmetric()
-        coord_key = "q"
-    else:
+    spec = COORDINATES.get(coord)
+    if spec is None or spec.kind not in ("chiral", "non_folded_2d"):
         raise _MergedScorerUnavailable
+    z_of_u, u0, coord_key = spec.z_of_u, spec.u_symmetric(), spec.chiral_var
 
     # Off-symmetric / off-diagonal blocks recenter the chiral expansion at
     # ``u_center`` (the same coordinate map ``z(u)``, a different expansion
@@ -1761,6 +1748,7 @@ class _RegularizedNumericSampler(_PrincipalPartScoring):
         "z": "chiral_z_series_evaluator",
         "y": "chiral_y_series_evaluator",
         "q": "chiral_q_series_evaluator",
+        "x": "chiral_x_series_evaluator",
     }
     def _analytic_contribution_scores(self, roots, delta_eval, entries, exp_base):
         """The contribution scores from the principal parts to :func:`ranking_digits`: they only rank poles."""
@@ -1937,7 +1925,7 @@ class _RegularizedNumericSampler(_PrincipalPartScoring):
         # ``center`` (with ``center_bar`` None or equal) is a *diagonal* block at
         # an off-symmetric point -- still a single expansion, but recentered.
         from virasoro_blocks.polyderivs import (
-            _resolve_center_u, _resolve_center_bar_u, COORDINATES,
+            _resolve_center_u, _resolve_center_bar_u,
         )
         recentered = center is not None or center_bar is not None
         if recentered:
@@ -2545,7 +2533,7 @@ def _regularized_chiral_taylor_uncached(h, h_externals, n_terms, *, c, q_order, 
         H_coeffs = H_q_series_regularized(h, h_externals, c=c, q_order=q_order)
     from .coordinates import _IDENTITY
 
-    if z_of_u is _IDENTITY or z_of_u is z_of_y or z_of_u is z_of_q:     # the chiral variables of the series route
+    if z_of_u in (_IDENTITY, z_of_y, z_of_q, z_of_x):     # the chiral variables of the series route
         return _chiral_taylor_from_H(h, H_coeffs, h_externals, n_terms, c=c, z_of_u=z_of_u, u_symmetric=u_symmetric,
                                      chiral_norm=chiral_norm, z_shift=z_shift)
 

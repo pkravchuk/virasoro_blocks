@@ -330,6 +330,11 @@ def validate_request(request: BlockRequest) -> BlockCapabilities:
             f"family {request.family!r} does not support {request.operation!r} "
             f"coordinates {unsupported}; choose from {allowed_coordinates}"
         )
+    if "x" in coordinates and (
+        request.basis not in ("auto", "chiral_F", "virasoro_chiral_F")
+        or any(co not in VIRASORO_CHIRAL_COORDINATES for co in coordinates)
+    ):
+        raise RequestValidationError("the x coordinate requires a Virasoro chiral_F table")
     if request.parity_exchanged is not None and request.surface == "sphere":
         from .api import _is_scalar_G
         from .parity import normalize_parity_phase
@@ -521,6 +526,7 @@ class BlockCapabilities:
 
 _SPHERE_2D = ("zzb", "yyb", "qqb")
 _SPHERE_CHIRAL = ("z", "y", "q")
+VIRASORO_CHIRAL_COORDINATES = _SPHERE_CHIRAL + ("x",)
 _SPHERE_FOLDED = (
     "ws", "xt", "qqb_ws", "ws_radial", "xt_radial", "qqb_ws_radial"
 )
@@ -531,9 +537,9 @@ CAPABILITIES: dict[str, BlockCapabilities] = {
         family="virasoro", operations=("evaluate", "table", "point-table"),
         surfaces=("sphere",),
         bases=("scalar_G", "ordered_B", "parity_projected_B", "chiral_F"),
-        coordinates=_SPHERE_2D + _SPHERE_CHIRAL + _SPHERE_FOLDED,
+        coordinates=_SPHERE_2D + VIRASORO_CHIRAL_COORDINATES + _SPHERE_FOLDED,
         evaluate_coordinates=_SPHERE_2D + _SPHERE_CHIRAL,
-        point_table_coordinates=_SPHERE_2D + _SPHERE_CHIRAL + _SPHERE_FOLDED,
+        point_table_coordinates=_SPHERE_2D + VIRASORO_CHIRAL_COORDINATES + _SPHERE_FOLDED,
         output_formats=("json", "m", "both", "text"),
         supports_order=True, supports_lambda=True, supports_npoles=True,
     ),

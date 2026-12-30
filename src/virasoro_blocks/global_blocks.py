@@ -245,7 +245,7 @@ def global_evaluate_block(
     m_max = _validate_derivative_order("m_max", m_max)
     n_max = _validate_derivative_order("n_max", n_max)
     spec = COORDINATES.get(coord)
-    if spec is None or spec.kind not in _GLOBAL_EVALUATE_BLOCK_KINDS:
+    if spec is None or spec.kind not in _GLOBAL_EVALUATE_BLOCK_KINDS or coord == "x":
         raise ValueError(
             f"global_evaluate_block does not support coord={coord!r}; choose a "
             f"non-folded 2d coordinate (zzb/yyb/qqb) or a chiral one (z/y/q)"
@@ -1013,6 +1013,8 @@ class _GlobalBlockSamplerChiral:
     """
 
     def __init__(self, coordinate, h_ext, chiral_norm, z_shift, m_max, *, center=None):
+        if coordinate not in _CHIRAL_TAYLOR_CHIRAL:
+            raise ValueError(f"no global chiral sampler for coordinate {coordinate!r}")
         self.coordinate = coordinate
         self.h_ext = [literal_number(value) for value in h_ext]
         self.chiral_norm = chiral_norm
